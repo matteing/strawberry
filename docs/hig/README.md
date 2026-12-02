@@ -2,6 +2,10 @@
 
 JamOS is Strawberry’s compact desktop for accounts, devices, and messages. Open the gallery with `mise run ui:install` and `mise run ui:gallery`. Its three specimens are working React compositions with sample data. Use them to review a change at desktop size, at 320 px, and with the keyboard. [Approved visual reference](https://strawberry-jamos-design-room.matteing.chatgpt.site)
 
+## Develop the kit live
+
+From the repository root, run `mise run ui:install` once and `mise run ui:gallery`. Open the local URL printed by Vite. Edit a component under `packages/ui/src/` or its shared theme while its specimen is open. React Fast Refresh preserves compatible component state, including the selected Mailbox message. Run `mise run ui:build` to write the static gallery to `apps/jamos/gallery/dist/`.
+
 ## A window has one job
 
 ![Welcome to JamOS with aligned fields and one trailing Log on button](images/logon.png)
