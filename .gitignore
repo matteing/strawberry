@@ -13,7 +13,7 @@
 
 # JavaScript workspaces
 node_modules/
-/apps/jamos/gallery/dist/
+/apps/client/gallery/dist/
 /test-results/
 
-/apps/jamos/dist/
+/apps/client/dist/

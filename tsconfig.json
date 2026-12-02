@@ -21,8 +21,8 @@
   },
   "include": [
     "packages/ui/src",
-    "apps/jamos/**/*.ts",
-    "apps/jamos/**/*.tsx"
+    "apps/client/**/*.ts",
+    "apps/client/**/*.tsx"
   ],
   "exclude": [
     "**/dist",

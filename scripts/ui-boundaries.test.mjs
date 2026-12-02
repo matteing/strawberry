@@ -49,4 +49,4 @@ async function checkDirectory(dir) {
   }
 }
 test("JamOS uses shared controls and theme colors", () =>
-  checkDirectory("apps/jamos"));
+  checkDirectory("apps/client"));

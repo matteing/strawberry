@@ -29,14 +29,14 @@ Install mise and start PostgreSQL, then run these from the repo root.
 ```sh
 mise install
 mise run setup
-mise run dev
+mise run server:dev
 ```
 
 [Create the two accounts](docs/guide.md#run-locally), then sign in to the [backoffice](http://localhost:4000/admin).
 
 For a first API call, create a Mailbox key with read access and try `GET /v1/mailbox/phrases`. The [Hurl examples](apps/server/test/http) show the requests, and the [OpenAPI spec](openapi.json) describes the responses.
 
-Build both artifacts with `mise run build` or just the Paper JAR with `mise run paper:build`. Run `mise run check` for the Elixir, JavaScript, and Java suites. The full build uses Docker.
+Run `mise run build` to build the Phoenix image, browser client, UI gallery, and Paper JAR. Each has its own target: `server:build`, `client:build`, `ui:build`, and `paper:build`. Use `client:image` to package the browser client into its release image. The image builds use Docker. Run `mise run check` for the shared checks.
 
 [Connect a Minecraft server](integrations/minecraft/paper/README.md)
 
@@ -56,20 +56,21 @@ Idk, it's a tasty fruit. It's wholesome.
 
 Run `mise run ui:install` once. Use `mise run ui:gallery` to live-edit the
 shared kit with React Fast Refresh. Run `mise run ui:build` to generate the
-standalone gallery in `apps/jamos/gallery/dist`.
+standalone gallery in `apps/client/gallery/dist`.
 
-For the connected desktop, start Phoenix with `mise run dev` and launch
-`mise run jamos:dev` in another terminal. Open `http://localhost:5174`.
+For the connected desktop, start Phoenix with `mise run server:dev` and launch
+`mise run client:dev` in another terminal. Open `http://localhost:5174`.
 Vite proxies browser API calls to the local Phoenix server on port 4000.
-`mise run jamos:build` produces the production SPA in `apps/jamos/dist`.
+`mise run client:build` produces the production SPA in `apps/client/dist`.
 
 JamOS runs at `my.matteing.com` and uses the existing Phoenix cookie at
 `jam.matteing.com`. Each browser mailbox stream uses that session and
 subscribes to its owner's events. Opening or reconnecting the stream
 refreshes the current folder and message.
 
-The **Release JamOS** workflow deploys main independently using
-`fly.jamos.toml`. Provision the `matteing-jamos` Fly app, attach
+The Phoenix release uses `fly.server.toml`. The **Release JamOS** workflow
+deploys main independently using
+`fly.client.toml`. Provision the `matteing-jamos` Fly app, attach
 `my.matteing.com`, and store an app-scoped deploy token as
 `JAMOS_FLY_API_TOKEN` in the `jamos-production` GitHub environment before
 the first release. Deploy the Phoenix browser API before releasing the SPA.

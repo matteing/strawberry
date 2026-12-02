@@ -25,7 +25,7 @@ jobs:
       - run: mise run setup
       - name: Verify development server
         run: |
-          mise run dev &
+          mise run server:dev &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 30 --retry-connrefused --max-time 5 --retry-delay 1 http://127.0.0.1:4000/readyz
@@ -36,8 +36,8 @@ jobs:
       - run: mise run build
       - name: Check the JamOS release image and deep links
         run: |
-          docker build -f apps/jamos/Dockerfile -t jamos-test .
-          docker run --rm --detach --name jamos-test -p 127.0.0.1:4189:8080 jamos-test
+          mise run client:image
+          docker run --rm --detach --name jamos-test -p 127.0.0.1:4189:8080 strawberry-client:local
           trap 'docker stop jamos-test' EXIT
           curl --fail --silent --show-error --retry 8 --retry-delay 1 --retry-all-errors http://127.0.0.1:4189/mailbox/inbox > /tmp/jamos-entry.html
           curl --fail --silent --show-error http://127.0.0.1:4189/index.html > /tmp/jamos-index.html
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jamos-gallery
-          path: apps/jamos/gallery/dist/
+          path: apps/client/gallery/dist/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -85,7 +85,7 @@ jobs:
             echo "A newer commit is on main. Skipping this release." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          flyctl deploy --app matteing-strawberry --remote-only --ha=false --wait-timeout 5m
+          flyctl deploy --config fly.server.toml --remote-only --ha=false --wait-timeout 5m
           echo "deployed=true" >> "$GITHUB_OUTPUT"
       - name: Verify production readiness
         if: steps.release.outputs.deployed == 'true'

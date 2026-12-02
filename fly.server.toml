@@ -2,7 +2,7 @@ app = "matteing-strawberry"
 primary_region = "iad"
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = "apps/server/Dockerfile"
 
 [deploy]
   release_command = """/app/bin/strawberry eval 'Strawberry.Release.migrate()'"""

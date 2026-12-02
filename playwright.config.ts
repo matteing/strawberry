@@ -8,7 +8,7 @@ function server(script: string, port: number) {
     command:
       "npm run " +
       script +
-      " -w @strawberry/jamos -- --host 127.0.0.1 --port " +
+      " -w @strawberry/client -- --host 127.0.0.1 --port " +
       port +
       " --strictPort",
     url: origin(port),
@@ -16,7 +16,7 @@ function server(script: string, port: number) {
   };
 }
 export default defineConfig({
-  testDir: "apps/jamos/tests",
+  testDir: "apps/client/tests",
   use: { channel: process.env.JAMOS_BROWSER_CHANNEL || undefined },
   projects: [
     {
@@ -30,5 +30,5 @@ export default defineConfig({
       use: { baseURL: origin(desktopPort) },
     },
   ],
-  webServer: [server("dev", galleryPort), server("live", desktopPort)],
+  webServer: [server("dev:gallery", galleryPort), server("dev", desktopPort)],
 });

@@ -5,9 +5,9 @@
 !packages/ui/
 !packages/ui/**
 !apps/
-!apps/jamos/
-!apps/jamos/**
+!apps/client/
+!apps/client/**
 **/node_modules
 **/dist
-apps/jamos/gallery
-apps/jamos/tests
+apps/client/gallery
+apps/client/tests

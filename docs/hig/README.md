@@ -4,7 +4,7 @@ JamOS is Strawberry’s compact desktop for accounts, devices, and messages. Ope
 
 ## Develop the kit live
 
-From the repository root, run `mise run ui:install` once and `mise run ui:gallery`. Open the local URL printed by Vite. Edit a component under `packages/ui/src/` or its shared theme while its specimen is open. React Fast Refresh preserves compatible component state, including the selected Mailbox message. Run `mise run ui:build` to write the static gallery to `apps/jamos/gallery/dist/`.
+From the repository root, run `mise run ui:install` once and `mise run ui:gallery`. Open the local URL printed by Vite. Edit a component under `packages/ui/src/` or its shared theme while its specimen is open. React Fast Refresh preserves compatible component state, including the selected Mailbox message. Run `mise run ui:build` to write the static gallery to `apps/client/gallery/dist/`.
 
 ## A window has one job
 

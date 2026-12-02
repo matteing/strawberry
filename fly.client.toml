@@ -2,7 +2,7 @@ app = "matteing-jamos"
 primary_region = "iad"
 
 [build]
-  dockerfile = "apps/jamos/Dockerfile"
+  dockerfile = "apps/client/Dockerfile"
 
 [http_service]
   internal_port = 8080

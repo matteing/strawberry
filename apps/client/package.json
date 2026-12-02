@@ -1,13 +1,13 @@
 {
-  "name": "@strawberry/jamos",
+  "name": "@strawberry/client",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite gallery",
-    "build": "vite build gallery",
-    "live": "vite",
-    "build:live": "vite build"
+    "dev": "vite",
+    "build": "vite build",
+    "dev:gallery": "vite gallery",
+    "build:gallery": "vite build gallery"
   },
   "dependencies": {
     "@strawberry/ui": "0.0.0",

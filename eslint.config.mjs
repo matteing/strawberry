@@ -20,7 +20,7 @@ const effects = {
 
 export default defineConfig(
   {
-    files: ["packages/ui/src/**/*.{ts,tsx}", "apps/jamos/**/*.{ts,tsx}"],
+    files: ["packages/ui/src/**/*.{ts,tsx}", "apps/client/**/*.{ts,tsx}"],
     ignores: ["**/dist/**"],
     extends: [
       js.configs.recommended,
@@ -53,7 +53,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/jamos/{gallery,src}/**/*.tsx"],
+    files: ["apps/client/{gallery,src}/**/*.tsx"],
     rules: {
       "no-restricted-syntax": [
         "error",

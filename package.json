@@ -3,20 +3,20 @@
   "private": true,
   "workspaces": [
     "packages/ui",
-    "apps/jamos"
+    "apps/client"
   ],
   "scripts": {
-    "gallery": "npm run dev -w @strawberry/jamos",
+    "gallery": "npm run dev:gallery -w @strawberry/client",
     "ui:check": "npm run ui:format:check && npm run ui:lint && npm run ui:typecheck && node --test scripts/ui-boundaries.test.mjs",
-    "ui:build": "npm run build -w @strawberry/jamos",
+    "ui:build": "npm run build:gallery -w @strawberry/client",
     "ui:test": "playwright test",
-    "jamos:dev": "npm run live -w @strawberry/jamos",
-    "jamos:build": "npm run build:live -w @strawberry/jamos",
-    "ui:lint": "eslint packages/ui/src apps/jamos --max-warnings=0",
+    "ui:lint": "eslint packages/ui/src apps/client --max-warnings=0",
     "ui:typecheck": "tsc --noEmit",
-    "ui:prettier": "prettier \"apps/jamos/{src,gallery,tests}/**/*.{ts,tsx,css,html}\" \"packages/ui/src/**/*.{ts,tsx,css}\" apps/jamos/index.html apps/jamos/vite.config.ts playwright.config.ts eslint.config.mjs",
+    "ui:prettier": "prettier \"apps/client/{src,gallery,tests}/**/*.{ts,tsx,css,html}\" \"packages/ui/src/**/*.{ts,tsx,css}\" apps/client/index.html apps/client/vite.config.ts playwright.config.ts eslint.config.mjs",
     "ui:format": "npm run ui:lint -- --fix && npm run ui:prettier -- --write",
-    "ui:format:check": "npm run ui:prettier -- --check"
+    "ui:format:check": "npm run ui:prettier -- --check",
+    "client:dev": "npm run dev -w @strawberry/client",
+    "client:build": "npm run build -w @strawberry/client"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
