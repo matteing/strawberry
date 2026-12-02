@@ -4,7 +4,40 @@ defmodule StrawberryWeb.MusicAdminController do
   alias Strawberry.Music
   alias Strawberry.Music.{Connection, Credentials}
 
+  plug :browser_actor
   plug :require_superuser
+
+  defp browser_actor(%{assigns: %{actor: %Strawberry.Accounts.User{} = user}} = conn, _),
+    do: conn |> assign(:current_user, user) |> put_resp_header("cache-control", "no-store")
+
+  defp browser_actor(conn, _), do: conn
+
+  def settings(conn, _) do
+    account = Music.account(conn.assigns.current_user.id)
+
+    json(conn, %{
+      status: account.status,
+      encryption_ready: Credentials.configured?(),
+      has_key: not is_nil(account.signing_key),
+      team_id: account.team_id,
+      key_id: account.key_id,
+      verified_at: account.verified_at,
+      last_success_at: account.last_success_at,
+      csrf: Plug.CSRFProtection.get_csrf_token()
+    })
+  end
+
+  def browser_begin(conn, _) do
+    origin = Application.get_env(:strawberry, :jamos_origin, "https://my.matteing.com")
+    begin_attempt(conn, origin)
+  end
+
+  def save_key(conn, params) do
+    case Connection.replace_signing_key(conn.assigns.current_user, params) do
+      {:ok, _} -> send_resp(conn, 204, "")
+      {:error, reason} -> auth_error(conn, reason)
+    end
+  end
 
   def index(conn, _params) do
     conn
@@ -13,7 +46,7 @@ defmodule StrawberryWeb.MusicAdminController do
   end
 
   def history(conn, params) do
-    case Music.history_page(params) do
+    case Music.history_page(Music.account(conn.assigns.current_user.id), params) do
       {:ok, page} -> render(conn, :history, page: page)
       {:error, :invalid_input} -> send_resp(conn, 422, "Invalid history cursor or limit")
     end
@@ -22,7 +55,11 @@ defmodule StrawberryWeb.MusicAdminController do
   def signing_key(conn, _params), do: show_signing_key(conn)
 
   def begin_authorization(conn, _params) do
-    case Connection.begin_authorization(conn.assigns.current_user, StrawberryWeb.Endpoint.url()) do
+    begin_attempt(conn, StrawberryWeb.Endpoint.url())
+  end
+
+  defp begin_attempt(conn, origin) do
+    case Connection.begin_authorization(conn.assigns.current_user, origin) do
       {:ok, attempt} -> json(conn, attempt)
       {:error, reason} -> auth_error(conn, reason)
     end
@@ -71,7 +108,7 @@ defmodule StrawberryWeb.MusicAdminController do
   defp read_key(_upload), do: {:error, :invalid_signing_key}
 
   defp show(conn) do
-    account = Music.account()
+    account = Music.account(conn.assigns.current_user.id)
 
     render(conn, :index,
       current_user: conn.assigns.current_user,
@@ -88,7 +125,7 @@ defmodule StrawberryWeb.MusicAdminController do
   defp show_signing_key(conn, error \\ nil) do
     render(conn, :signing_key,
       current_user: conn.assigns.current_user,
-      account: Music.account(),
+      account: Music.account(conn.assigns.current_user.id),
       encryption_ready: Credentials.configured?(),
       error: error
     )

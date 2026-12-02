@@ -2,7 +2,7 @@ import { useCallback, useEffect } from "react";
 import useSWR from "swr";
 import * as z from "zod/mini";
 
-import { readJson, write } from "../api";
+import { RequestError, readJson, write } from "../api";
 
 const account = z.object({
   id: z.string(),
@@ -27,8 +27,24 @@ export function logout(csrf: string) {
   return write("/session", "DELETE", csrf);
 }
 
+function isTemporary(error: unknown) {
+  return (
+    error instanceof TypeError || (error instanceof RequestError && error.status >= 500)
+  );
+}
+
 async function loadSession() {
-  return session.parse(await readJson("/session"));
+  try {
+    return session.parse(await readJson("/session"));
+  } catch (error) {
+    if (!isTemporary(error)) {
+      throw error;
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 800));
+
+    return session.parse(await readJson("/session"));
+  }
 }
 
 export function useSession() {
@@ -36,9 +52,18 @@ export function useSession() {
     shouldRetryOnError: false,
   });
 
-  const refresh = useCallback(async () => {
-    await mutate();
-  }, [mutate]);
+  const refresh = useCallback(
+    async (invalidate = false) => {
+      if (invalidate) {
+        await mutate(undefined, { revalidate: true });
+
+        return;
+      }
+
+      await mutate();
+    },
+    [mutate],
+  );
 
   const deadline = data?.expires_at;
 
@@ -58,5 +83,5 @@ export function useSession() {
     return () => window.clearTimeout(timer);
   }, [deadline, mutate]);
 
-  return { session: data, error, refresh };
+  return { session: error && !isTemporary(error) ? undefined : data, error, refresh };
 }

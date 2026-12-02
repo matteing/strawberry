@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import useSWRMutation from "swr/mutation";
-import { Button, Stack } from "@strawberry/ui";
+import { Button, Stack, useWindowActive } from "@strawberry/ui";
 import { RequestError } from "../api";
 import { markRead, type Message } from "./data";
 
@@ -8,7 +8,7 @@ type Props = {
   message: Message;
   csrf: string;
   inbox: boolean;
-  refreshSession: () => Promise<void>;
+  refreshSession: (invalidate?: boolean) => Promise<void>;
   onRead: () => void;
 };
 
@@ -27,7 +27,7 @@ function ReadReceipt({
       onSuccess: () => onRead(),
       onError: (error: unknown) => {
         if (error instanceof RequestError && [401, 403].includes(error.status)) {
-          void refreshSession();
+          void refreshSession(error.status === 401);
         }
       },
     },
@@ -53,12 +53,14 @@ function ReadReceipt({
 }
 
 export function MessageDetail({ message, inbox, ...receipt }: Props) {
+  const active = useWindowActive();
+
   return (
     <Stack>
       <h2>{message.phrase_text}</h2>
       <p>{new Date(message.sent_at).toLocaleString()}</p>
       <p>{message.read_at ? "Read" : "Unread"}</p>
-      {inbox && !message.read_at && (
+      {active && inbox && !message.read_at && (
         <ReadReceipt key={message.id} id={message.id} {...receipt} />
       )}
     </Stack>

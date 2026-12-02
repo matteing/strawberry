@@ -8,6 +8,7 @@ export function Guidelines() {
         Use one title per window. Keep the action beside the thing it changes. Give
         supporting text a job: explain an action, its consequence, or the next step.
       </p>
+      <a href="?study=layouts">Open layout samples</a>
       <Table
         caption="Spacing"
         columns={["Use", "Distance"]}

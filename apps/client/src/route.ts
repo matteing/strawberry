@@ -6,16 +6,34 @@ export type MailboxRoute = {
   folder: Folder;
   messageId: string | null;
 };
-type Route = MailboxRoute | { kind: "launcher" } | { kind: "missing" };
+export type MonitorId = "music" | "muni" | "minecraft" | "tasks";
+
+type Route =
+  | { kind: MonitorId }
+  | { kind: "keys" }
+  | MailboxRoute
+  | { kind: "launcher" }
+  | { kind: "missing" };
 
 export function parseRoute(path: string): Route {
   if (path === "/") {
     return { kind: "launcher" };
   }
 
+  if (path === "/keys" || path === "/keys/") {
+    return { kind: "keys" };
+  }
+
   const [, app, folder = "inbox", messageId, ...rest] = path
     .replace(/\/$/, "")
     .split("/");
+
+  if (
+    (app === "music" || app === "minecraft" || app === "muni" || app === "tasks") &&
+    path.replace(/\/$/, "") === "/" + app
+  ) {
+    return { kind: app };
+  }
 
   if (app !== "mailbox" || (folder !== "inbox" && folder !== "sent") || rest.length) {
     return { kind: "missing" };

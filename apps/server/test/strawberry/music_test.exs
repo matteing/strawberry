@@ -33,7 +33,7 @@ defmodule Strawberry.MusicTest do
     assert {:error, :developer_token_rejected} =
              Connection.replace_signing_key(context.admin, context.candidate)
 
-    assert is_nil(Music.account().signing_key)
+    assert is_nil(owner_account().signing_key)
 
     accept([])
     assert {:ok, account} = Connection.replace_signing_key(context.admin, context.candidate)
@@ -61,12 +61,12 @@ defmodule Strawberry.MusicTest do
     assert {:error, :user_authorization} =
              Connection.complete_authorization(context.admin, attempt.nonce, "rejected")
 
-    assert is_nil(Music.account().user_token)
+    assert is_nil(owner_account().user_token)
     assert all_enqueued(worker: PollAccount) == []
 
     accept([])
     assert :ok = Connection.complete_authorization(context.admin, attempt.nonce, "usable-grant")
-    state = Music.account()
+    state = owner_account()
     assert state.status == :scheduled
     assert state.user_token != "usable-grant"
     assert {:ok, "usable-grant"} = Credentials.decrypt(:user_token, state.user_token)
@@ -83,8 +83,35 @@ defmodule Strawberry.MusicTest do
     assert {:error, :user_authorization} =
              Connection.complete_authorization(context.admin, next_attempt.nonce, "bad-grant")
 
-    assert Music.account().user_token == state.user_token
-    assert Music.account().pending_job_id == state.pending_job_id
+    assert owner_account().user_token == state.user_token
+    assert owner_account().pending_job_id == state.pending_job_id
+  end
+
+  test "JamOS connection settings, sign-in and key rotation use the owner session", ctx do
+    path = "/admin/api/music/connection"
+    conn = init_test_session(ctx.conn, %{session_token: Accounts.create_session(ctx.admin)})
+    assert response(get(ctx.conn, path), 401) == ""
+    {:ok, reader} = Accounts.bootstrap_user(:regular, "sheet-reader", @password)
+    regular = init_test_session(ctx.conn, %{session_token: Accounts.create_session(reader)})
+    assert response(post(regular, path <> "/begin"), 403)
+    assert %{"has_key" => false, "csrf" => _} = json_response(get(conn, path), 200)
+    accept([])
+    assert response(post(conn, path <> "/signing-key", ctx.candidate), 204) == ""
+
+    %{"nonce" => nonce, "developer_token" => jwt} =
+      json_response(post(conn, path <> "/begin"), 200)
+
+    origin = Application.get_env(:strawberry, :jamos_origin, "https://my.matteing.com")
+    assert JOSE.JWT.peek_payload(jwt).fields["origin"] == [origin]
+
+    assert %{"status" => "scheduled"} =
+             json_response(
+               post(conn, path <> "/complete", %{nonce: nonce, music_user_token: "sheet-grant"}),
+               200
+             )
+
+    assert %{"has_key" => true, "verified_at" => verified} = json_response(get(conn, path), 200)
+    assert is_binary(verified)
   end
 
   @tag :tmp_dir
@@ -149,7 +176,44 @@ defmodule Strawberry.MusicTest do
       })
 
     assert %{"status" => "scheduled"} = json_response(complete, 200)
-    assert {:ok, "browser-grant"} = Credentials.decrypt(:user_token, Music.account().user_token)
+    assert {:ok, "browser-grant"} = Credentials.decrypt(:user_token, owner_account().user_token)
+  end
+
+  test "two owners can connect concurrently and poll overlapping library IDs independently",
+       ctx do
+    owners = [ctx.admin, ctx.other_admin]
+
+    attempts =
+      for owner <- owners do
+        accept([])
+        {:ok, _} = Connection.replace_signing_key(owner, ctx.candidate)
+        {:ok, attempt} = Connection.begin_authorization(owner, @origin)
+        {owner, attempt}
+      end
+
+    for {owner, attempt} <- attempts do
+      assert :ok = Connection.complete_authorization(owner, attempt.nonce, owner.username)
+    end
+
+    for id <- ["baseline", "shared-library-id"], owner <- owners do
+      # The upstream library IDs overlap, but these tracks have owner-specific metadata.
+      track = put_in(song(id), ["attributes", "name"], owner.username)
+
+      Req.Test.stub(AppleClient, fn conn ->
+        assert Plug.Conn.get_req_header(conn, "music-user-token") == [owner.username]
+        Req.Test.json(conn, %{"data" => [track]})
+      end)
+
+      account = Music.account(owner.id)
+      assert :ok = PollAccount.perform(Repo.get!(Oban.Job, account.pending_job_id))
+    end
+
+    for owner <- owners do
+      account = Music.account(owner.id)
+      assert [%{track: track}] = Music.history(account)
+      assert track.metadata["name"] == owner.username
+      assert Music.current_playback(account).track["name"] == owner.username
+    end
   end
 
   test "the worker handles A → B → A, duplicate commits, and a transition across a short restart",
@@ -159,36 +223,38 @@ defmodule Strawberry.MusicTest do
     accept([song("a")])
     first_job = pending_job()
     assert :ok = PollAccount.perform(first_job)
-    baseline = Music.account()
+    baseline = owner_account()
     assert baseline.recent["tracks"] |> hd() |> Map.get("id") == "a"
     assert baseline.estimated_started_at == nil
-    assert Music.history() == []
+    assert Music.history(owner_account()) == []
 
     accept([song("a"), song("older")])
     assert :ok = PollAccount.perform(pending_job())
-    assert Music.history() == []
+    assert Music.history(owner_account()) == []
 
     accept([song("b"), song("a")])
     transition_job = pending_job()
     assert :ok = PollAccount.perform(transition_job)
-    state = Music.account()
+    state = owner_account()
     assert Music.current_playback(state).track["id"] == "b"
     assert DateTime.diff(state.next_due_at, state.last_success_at, :second) == 15
-    assert [%{track: %{apple_id: "b"}}] = Music.history()
+    assert [%{track: %{apple_id: "b"}}] = Music.history(owner_account())
 
     assert :ok = PollAccount.perform(transition_job)
-    assert Music.account().pending_job_id == state.pending_job_id
+    assert owner_account().pending_job_id == state.pending_job_id
 
     accept([song("a"), song("b")])
     assert :ok = PollAccount.perform(pending_job())
-    assert [%{track: %{apple_id: "a"}}, %{track: %{apple_id: "b"}}] = Music.history()
+
+    assert [%{track: %{apple_id: "a"}}, %{track: %{apple_id: "b"}}] =
+             Music.history(owner_account())
 
     update_account(boot_id: Ecto.UUID.generate())
-    assert Music.current_playback(Music.account()).track["id"] == "a"
+    assert Music.current_playback(owner_account()).track["id"] == "a"
     accept([song("c")])
     assert :ok = PollAccount.perform(pending_job())
-    assert Music.current_playback(Music.account()).track["id"] == "c"
-    assert length(Music.history()) == 3
+    assert Music.current_playback(owner_account()).track["id"] == "c"
+    assert length(Music.history(owner_account())) == 3
   end
 
   test "recent tracks prefer catalog covers and fall back to available artwork", context do
@@ -215,7 +281,7 @@ defmodule Strawberry.MusicTest do
     accept(tracks)
     assert :ok = PollAccount.perform(pending_job())
 
-    assert Enum.map(Music.account().recent["tracks"], &{&1["artwork_url"], &1["artwork_color"]}) ==
+    assert Enum.map(owner_account().recent["tracks"], &{&1["artwork_url"], &1["artwork_color"]}) ==
              Enum.map([catalog, album, library], &{&1["url"], &1["bgColor"]})
   end
 
@@ -244,7 +310,7 @@ defmodule Strawberry.MusicTest do
     assert {:error, :developer_token_rejected} = PollAccount.perform(job)
 
     assert %{status: :degraded, last_error: "developer_token_rejected", pending_job_id: id} =
-             Music.account()
+             owner_account()
 
     assert id == job.id
   end
@@ -254,35 +320,35 @@ defmodule Strawberry.MusicTest do
     connect_account(context)
     accept([song("a")])
     assert :ok = PollAccount.perform(pending_job())
-    snapshot = Music.account().recent
+    snapshot = owner_account().recent
     job = pending_job()
 
     Req.Test.stub(AppleClient, &Req.Test.transport_error(&1, :timeout))
     assert {:error, :upstream_timeout} = PollAccount.perform(%{job | attempt: 1})
-    assert Music.account().status == :degraded
-    assert Music.account().pending_job_id == job.id
+    assert owner_account().status == :degraded
+    assert owner_account().pending_job_id == job.id
 
     Req.Test.stub(AppleClient, fn conn ->
       conn |> Plug.Conn.put_resp_header("retry-after", "75") |> Plug.Conn.send_resp(429, "")
     end)
 
     assert {:snooze, 75} = PollAccount.perform(job)
-    assert DateTime.diff(Music.account().next_due_at, DateTime.utc_now(), :second) >= 74
+    assert DateTime.diff(owner_account().next_due_at, DateTime.utc_now(), :second) >= 74
 
     reject(403)
     assert :ok = PollAccount.perform(job)
-    assert Music.account().status == :needs_reauthorization
-    assert Music.account().recent == snapshot
-    assert Music.account().pending_job_id == nil
-    assert {:ok, %{pending_job_id: nil}} = Music.repair_poll()
+    assert owner_account().status == :needs_reauthorization
+    assert owner_account().recent == snapshot
+    assert owner_account().pending_job_id == nil
+    assert {:ok, %{pending_job_id: nil}} = Music.repair_poll(owner_account().id)
 
     accept([])
     {:ok, attempt} = Connection.begin_authorization(context.admin, @origin)
     assert :ok = Connection.complete_authorization(context.admin, attempt.nonce, "replacement")
     assert :ok = PollAccount.perform(pending_job())
-    assert Music.account().recent == %{"tracks" => []}
+    assert owner_account().recent == %{"tracks" => []}
     assert :ok = PollAccount.perform(job)
-    assert Music.account().status == :healthy
+    assert owner_account().status == :healthy
   end
 
   test "the repair job waits for cooldown and replaces a discarded job exactly once", context do
@@ -295,16 +361,16 @@ defmodule Strawberry.MusicTest do
              PollAccount.perform(%{job | attempt: job.max_attempts})
 
     Repo.update!(Ecto.Changeset.change(job, state: "discarded"))
-    state = Music.account()
+    state = owner_account()
 
-    assert {:ok, %{pending_job_id: id}} = Music.repair_poll()
+    assert {:ok, %{pending_job_id: id}} = Music.repair_poll(owner_account().id)
     assert id == job.id
 
     now = DateTime.add(state.next_due_at, 1, :second)
-    assert {:ok, repaired} = Music.repair_poll(now)
+    assert {:ok, repaired} = Music.repair_poll(owner_account().id, now)
     assert repaired.generation == state.generation + 1
     assert repaired.pending_job_id != job.id
-    assert {:ok, again} = Music.repair_poll(DateTime.add(now, 1, :second))
+    assert {:ok, again} = Music.repair_poll(owner_account().id, DateTime.add(now, 1, :second))
     assert again.pending_job_id == repaired.pending_job_id
     assert :ok = PollAccount.perform(job)
   end
@@ -392,7 +458,9 @@ defmodule Strawberry.MusicTest do
     assert renewed.playback_expires_at == DateTime.add(again, 45)
   end
 
-  defp pending_job, do: Repo.get!(Oban.Job, Music.account().pending_job_id)
+  defp owner_account, do: Music.account(Repo.get_by!(Accounts.User, username: "music-admin").id)
+
+  defp pending_job, do: Repo.get!(Oban.Job, owner_account().pending_job_id)
 
   test "an intermittent developer-token rejection retries the same grant and keeps polling",
        context do
@@ -410,11 +478,11 @@ defmodule Strawberry.MusicTest do
     end)
 
     assert :ok = PollAccount.perform(job)
-    assert Music.account().status == :healthy
+    assert owner_account().status == :healthy
 
     reject(401)
     assert {:error, :developer_token_rejected} = PollAccount.perform(pending_job())
-    account = Music.account()
+    account = owner_account()
     assert account.status == :degraded
     assert account.user_token
     assert account.pending_job_id
@@ -460,5 +528,5 @@ defmodule Strawberry.MusicTest do
     }
   end
 
-  defp update_account(attrs), do: Repo.update!(Ecto.Changeset.change(Music.account(), attrs))
+  defp update_account(attrs), do: Repo.update!(Ecto.Changeset.change(owner_account(), attrs))
 end

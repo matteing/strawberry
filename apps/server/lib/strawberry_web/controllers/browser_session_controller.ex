@@ -11,9 +11,13 @@ defmodule StrawberryWeb.BrowserSessionController do
 
         {user, expires} ->
           apps =
-            user |> Apps.visible_to() |> Enum.filter(&(&1.id == "mailbox")) |> Enum.map(& &1.id)
+            user |> Apps.visible_to() |> Enum.map(& &1.id)
 
-          %{user: Map.take(user, [:id, :username, :role]), apps: apps, expires_at: expires}
+          %{
+            user: Map.take(user, [:id, :username, :role]),
+            apps: apps ++ ["keys"] ++ if(user.role == :superuser, do: ["tasks"], else: []),
+            expires_at: expires
+          }
       end
 
     json(conn, Map.put(session, :csrf, Plug.CSRFProtection.get_csrf_token()))

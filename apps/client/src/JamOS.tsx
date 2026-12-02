@@ -1,15 +1,26 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { SWRConfig } from "swr";
 
-import { Button, Desktop, Pane, Stack, WindowFrame } from "@strawberry/ui";
+import { Button, WindowDesktop, Desktop, Pane, Stack, WindowFrame } from "@strawberry/ui";
 
-import { useRoute, navigate, openFolder } from "./route";
+import { useRoute, navigate, openFolder, type MailboxRoute } from "./route";
 import { Login } from "./session/Login";
-import { logout, useSession } from "./session/session";
+import { logout, useSession, type Session } from "./session/session";
 import { Mailbox } from "./mailbox/Mailbox";
 
+import { ApiKeys } from "./keys/ApiKeys";
+
+const MonitorWindow = lazy(() =>
+  import("./monitors/Monitors").then((m) => ({ default: m.MonitorWindow })),
+);
+const monitors = [
+  { id: "music", label: "Music", icon: "record" },
+  { id: "muni", label: "Muni", icon: "tram" },
+  { id: "minecraft", label: "Minecraft", icon: "block" },
+  { id: "tasks", label: "Tasks", icon: "scope" },
+] as const;
+const keys = { id: "keys", label: "Keychain", icon: "key" } as const;
 const mailbox = { id: "mailbox", label: "Mailbox", icon: "mail" } as const;
-const logoff = { id: "logout", label: "Log off", icon: "key" } as const;
 
 // A new login gets a fresh message cache, including when the same person signs in again.
 const privateCache = { provider: () => new Map(), shouldRetryOnError: false };
@@ -32,21 +43,84 @@ function ErrorWindow({ message, onRetry }: ErrorWindowProps) {
   );
 }
 
+function Applications({
+  session,
+  userId,
+  refresh,
+  signOut,
+}: {
+  session: Session;
+  userId: string;
+  refresh: (invalidate?: boolean) => Promise<void>;
+  signOut: () => void;
+}) {
+  const route = useRoute();
+  const [mail, setMail] = useState<MailboxRoute>({
+    kind: "mailbox",
+    folder: "inbox",
+    messageId: null,
+  });
+
+  if (
+    route.kind === "mailbox" &&
+    (mail.folder !== route.folder || mail.messageId !== route.messageId)
+  ) {
+    setMail(route);
+  }
+
+  const activeMail = route.kind === "mailbox" ? route : mail;
+  const apps = [
+    {
+      ...mailbox,
+      content: (
+        <Mailbox
+          managePhrases={session.user?.role === "superuser"}
+          route={activeMail}
+          userId={userId}
+          csrf={session.csrf}
+          refreshSession={refresh}
+        />
+      ),
+    },
+    ...monitors.map((app) => ({
+      ...app,
+      content: (
+        <Suspense fallback={null}>
+          <MonitorWindow id={app.id} />
+        </Suspense>
+      ),
+    })),
+    { ...keys, content: <ApiKeys csrf={session.csrf} refreshSession={refresh} /> },
+  ].filter((app) => session.apps.includes(app.id));
+
+  return (
+    <WindowDesktop
+      apps={apps}
+      current={route.kind === "missing" || route.kind === "launcher" ? null : route.kind}
+      onLogOff={signOut}
+      onActivate={(id) => {
+        if (id === "mailbox") {
+          navigate(
+            "/mailbox/" +
+              activeMail.folder +
+              (activeMail.messageId ? "/" + activeMail.messageId : ""),
+          );
+        } else {
+          navigate(id ? "/" + id : "/");
+        }
+      }}
+    />
+  );
+}
+
 export function JamOS() {
   const { session, error, refresh } = useSession();
   const route = useRoute();
   const [logoutFailed, setLogoutFailed] = useState(false);
 
   const hasMailbox = Boolean(session?.user && session.apps.includes("mailbox"));
-  const apps = [];
-
-  if (hasMailbox) {
-    apps.push(mailbox);
-  }
-
-  if (session?.user) {
-    apps.push(logoff);
-  }
+  const hasKeys = Boolean(session?.user && session.apps.includes("keys"));
+  const apps = [...(hasMailbox ? [mailbox] : []), ...(hasKeys ? [keys] : [])];
 
   async function signOut() {
     if (!session) {
@@ -57,7 +131,7 @@ export function JamOS() {
       await logout(session.csrf);
       setLogoutFailed(false);
       navigate("/");
-      await refresh();
+      await refresh(true);
     } catch {
       setLogoutFailed(true);
     }
@@ -68,7 +142,7 @@ export function JamOS() {
       return <ErrorWindow message="Could not log off. Try again." onRetry={signOut} />;
     }
 
-    if (error) {
+    if (error && !session) {
       return <ErrorWindow message="Could not reach Strawberry." onRetry={refresh} />;
     }
 
@@ -80,25 +154,11 @@ export function JamOS() {
       return <Login csrf={session.csrf} refresh={refresh} />;
     }
 
-    if (hasMailbox && route.kind === "mailbox") {
-      return (
-        <SWRConfig key={session.user.id} value={privateCache}>
-          <Mailbox
-            key={route.folder}
-            route={route}
-            userId={session.user.id}
-            csrf={session.csrf}
-            refreshSession={refresh}
-          />
-        </SWRConfig>
-      );
-    }
-
     return (
       <WindowFrame title="Applications">
         <Pane>
           <Stack>
-            {route.kind !== "launcher" && <p>This window could not be found.</p>}
+            <p>This window could not be found.</p>
             {hasMailbox && (
               <Button onClick={() => openFolder("inbox")}>Open Mailbox</Button>
             )}
@@ -108,17 +168,31 @@ export function JamOS() {
     );
   }
 
+  if (
+    session?.user &&
+    !logoutFailed &&
+    (route.kind === "launcher" ||
+      session.apps.includes(route.kind) ||
+      (route.kind === "mailbox" && hasMailbox))
+  ) {
+    return (
+      <SWRConfig key={session.user.id} value={privateCache}>
+        <Applications
+          session={session}
+          userId={session.user.id}
+          refresh={refresh}
+          signOut={() => void signOut()}
+        />
+      </SWRConfig>
+    );
+  }
+
   return (
     <Desktop
       apps={apps}
-      current={route.kind === "mailbox" ? "mailbox" : ""}
-      onLaunch={(id) => {
-        if (id === "logout") {
-          void signOut();
-        } else {
-          openFolder("inbox");
-        }
-      }}
+      current={route.kind === "keys" || route.kind === "mailbox" ? route.kind : ""}
+      onLaunch={(id) => (id === "keys" ? navigate("/keys") : openFolder("inbox"))}
+      onLogOff={session?.user ? () => void signOut() : undefined}
     >
       {renderWindow()}
     </Desktop>

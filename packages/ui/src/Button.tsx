@@ -1,9 +1,12 @@
+import { Icon } from "./Icon";
+
 type ButtonProps = {
   children: string;
   kind?: "standard" | "default" | "destructive";
   type?: "button" | "submit";
   disabled?: boolean;
   pending?: boolean;
+  opens?: "wizard";
   onClick?: () => void;
 };
 
@@ -14,6 +17,7 @@ export function Button({
   disabled,
   pending,
   onClick,
+  opens,
 }: ButtonProps) {
   return (
     <button
@@ -24,6 +28,7 @@ export function Button({
       aria-busy={pending || undefined}
       onClick={onClick}
     >
+      {opens === "wizard" && <Icon name="wand" />}
       {children}
     </button>
   );

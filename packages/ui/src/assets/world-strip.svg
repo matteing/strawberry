@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60" shape-rendering="crispEdges">
+<defs><pattern id="soil" width="12" height="8" patternUnits="userSpaceOnUse"><path fill="#987757" d="M0 0h12v8H0z"/><path fill="#82664f" d="M2 2h4v2H2zm6 4h3v1H8z"/></pattern><g id="tree"><path fill="#654f46" d="M0 0h4v16H0z"/><path fill="#496747" d="M-6-15h13v4h5V1H8v3H-8V0h-4v-11h6z"/><path fill="#819568" d="M-7-12h11v3H-7zm-2 6h5v2h-5z"/></g></defs>
+<path fill="#d4ded0" d="M0 0h220v60H0z"/><path fill="#fff0d5" d="M166 7h12v12h-12zM16 11h7V8h15v3h10v3H16zm72-6h9V2h12v3h8v3H88z"/>
+<path fill="#abbda4" d="M0 39V26h15v-5h16v-5h16v5h14v5h22v8h15v-5h16v-5h24v-6h19v6h16v6h18v-8h11v-4h18v28H0z"/>
+<path fill="url(#soil)" d="M0 38h42v5h20v5h34v-5h38v-5h34v-4h52v26H0z"/><path fill="#70885b" d="M0 36h42v5h20v5h34v-5h38v-5h34v-4h52v5h-52v4h-34v5H96v5H62v-5H42v-5H0z"/>
+<use href="#tree" transform="translate(24 22)"/><use href="#tree" transform="translate(153 22)"/><use href="#tree" transform="translate(193 20)"/><path fill="#a52e4b" d="M109 39h3v3h-3zm7-2h3v3h-3z"/>
+</svg>

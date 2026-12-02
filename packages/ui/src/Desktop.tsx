@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
+import { Menu } from "./Menu";
+
 function DesktopClock() {
   const [now, setNow] = useState(() => new Date());
 
@@ -20,6 +22,7 @@ export function Desktop<T extends string>({
   apps,
   current,
   onLaunch,
+  onLogOff,
   clock,
 }: {
   children: ReactNode;
@@ -27,14 +30,23 @@ export function Desktop<T extends string>({
   current: T;
   onLaunch: (app: T) => void;
   clock?: string;
+  onLogOff?: () => void;
 }) {
   return (
     <div className="jam-desktop">
       <header className="jam-top">
-        <b>
-          <Icon name="berry" />
-          JamOS
-        </b>
+        {onLogOff ? (
+          <Menu
+            label="JamOS"
+            icon="berry"
+            commands={[{ label: "Log off", run: onLogOff }]}
+          />
+        ) : (
+          <b>
+            <Icon name="berry" />
+            JamOS
+          </b>
+        )}
         {clock === undefined ? <DesktopClock /> : <time>{clock}</time>}
       </header>
       <main className="jam-stage">{children}</main>
@@ -44,6 +56,7 @@ export function Desktop<T extends string>({
             <button
               type="button"
               key={app.id}
+              data-app={app.id}
               aria-current={current === app.id ? true : undefined}
               onClick={() => onLaunch(app.id)}
             >

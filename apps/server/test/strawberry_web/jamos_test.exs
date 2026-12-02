@@ -32,7 +32,10 @@ defmodule StrawberryWeb.JamOSTest do
 
     html = post(conn, "/admin/login", %{username: sender.username, password: password})
 
-    assert %{"user" => %{"role" => "superuser"}, "apps" => ["mailbox"]} =
+    assert %{
+             "user" => %{"role" => "superuser"},
+             "apps" => ["mailbox", "music", "minecraft", "muni", "keys", "tasks"]
+           } =
              json_response(get(recycle(html), @session), 200)
 
     guest = get(conn, @session)

@@ -17,7 +17,7 @@ export function useMailbox(
   { folder, messageId }: MailboxRoute,
   cursor: string | null,
   userId: string,
-  refreshSession: () => Promise<void>,
+  refreshSession: (invalidate?: boolean) => Promise<void>,
 ) {
   // The selected URL may point beyond the current page. Start both reads independently.
   const page = useSWR<MessagePage, Error>(folderUrl(folder, cursor), loadPage);
@@ -34,7 +34,7 @@ export function useMailbox(
 
   useEffect(() => {
     if (unauthorized) {
-      void refreshSession();
+      void refreshSession(true);
     }
   }, [unauthorized, refreshSession]);
 

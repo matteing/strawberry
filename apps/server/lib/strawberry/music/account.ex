@@ -2,6 +2,8 @@ defmodule Strawberry.Music.Account do
   use Ecto.Schema
 
   schema "music_accounts" do
+    field :owner_id, :binary_id
+
     field :status, Ecto.Enum,
       values: [
         :disconnected,

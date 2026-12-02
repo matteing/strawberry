@@ -3,11 +3,15 @@
 <path fill="#362b37" d="M25 17h3v2h3v-2h3v2h4v2h3v3h2v7h-2v4h-3v3h-3v2h-4v-2h-3v-3h-3v-4h-2v-7h2z"/>
 <path fill="#91374b" d="M25 24h15v7h-2v4h-3v3h-4v-3h-3v-5h-3z"/><path fill="#da6570" d="M26 23h9v2h3v5h-3v4h-4v-2h-3v-4h-2z"/>
 <path fill="#61875d" d="M26 19h2v2h4v-2h2v2h4v2h-5v2h-2v-2h-4z"/><path fill="#ffdec2" d="M27 25h2v2h-2zm5 2h1v2h-1zm4-2h1v2h-1zm-6 5h1v2h-1zm4 3h1v2h-1z"/>
+<!-- The far return passes underneath the brass bow. -->
+<path fill="#362b37" d="M25 10h2v3h2v2h5v-1h2v-2h3v2h-2v2h-2v2h-8v-2h-2z"/>
+<path fill="#a6a5ad" d="M27 14h1v1h2v1h4v-1h2v-1h1v2h-2v1h-6v-1h-2z"/>
 <!-- Key bow and diagonal shaft -->
 <path fill="#392b31" fill-rule="evenodd" d="M20 7h8v2h3v3h2v9h-2v3h-4v2h-6v3h-3v3h2v3h-3v3h-3v-2h-2v3H9v4H4v-2H2v-5h2v-2h2v-2h2v-2h2v-2h2v-2h2v-2h2v-3h-2v-8h2v-3h4z M22 11v2h-2v4h2v2h5v-2h2v-4h-2v-2z"/>
 <path fill="#c48d4f" fill-rule="evenodd" d="M21 9h6v2h3v3h1v6h-2v3h-4v1h-5v3h-3v4h-2v2h3v2h-4v-2h-3v4H8v3H4v-4h2v-2h2v-2h2v-2h2v-2h2v-2h2v-2h2v-4h-2v-6h2v-3h3z M22 10v2h-3v6h2v2h7v-2h2v-6h-2v-2z"/>
 <path fill="#ffe1a0" d="M20 9h5v1h-4v2h-3v3h-1v-3h3zM5 36h2v-2h2v-2h2v-2h2v-2h2v-2h2v-2h2v-3h2v3h-2v2h-2v2h-2v2h-2v2h-2v2H9v2H7v2H5z"/>
-<!-- Split ring -->
-<path fill="#362b37" d="M28 2h7v1h3v3h2v7h-2v3h-3v3h-5v-4h4v-2h2V7h-2V6h-5v2h-2v6h-4V8h1V5h2V3h2z"/>
-<path fill="#a6a5ad" d="M28 3h7v2h3v8h-2v3h-3v2h-2v-2h3v-2h2v-2h1V7h-2V5h-6v2h-2v5h-2V8h1V5h2z"/><path fill="#fff6df" d="M28 3h6v1h-6zm-2 2h2v2h-2zm10 2h1v4h-1z"/>
+<!-- Near limb crosses the upper edge of the bow and ends inside the eye. -->
+<path fill="#362b37" d="M28 2h7v1h2v1h1v2h1v2h1v4h-1v2h-1v1h-2v1h-2v-2h2v-2h1V8h-1V6h-2V5h-5v1h-2v2h-1v3h1v2h-1v1h-2v-1h-1V8h1V6h1V4h2V3h1z"/>
+<path fill="#a6a5ad" d="M28 3h7v1h2v2h1v2h1v4h-1v2h-2v1h-1v-1h2v-2h1V8h-1V6h-2V5h-1V4h-5v1h-2v2h-1v2h-1v3h1v1h-2V8h1V6h1V5h1V4h1z"/>
+<path fill="#fff6df" d="M28 3h6v1h-6zm-2 2h2v1h-2zm-1 2h1v2h-1z"/>
 </svg>

@@ -4,6 +4,7 @@ async function strawberry(
   page: Page,
   initialUser: string | null,
   expiresAt: string | null = null,
+  apps = ["mailbox"],
 ) {
   let user = initialUser;
   let readAt: string | null = null;
@@ -31,7 +32,7 @@ async function strawberry(
           user: user && { id: user, role: "regular", username: user },
           csrf: "fixture",
           expires_at: user ? expiresAt : null,
-          apps: user ? ["mailbox"] : [],
+          apps: user ? apps : [],
         },
       });
     }
@@ -97,7 +98,17 @@ test("sign-in restores a bookmarked message and logout removes private content",
   await expect(detail.getByText("Read", { exact: true })).toBeVisible();
   await page.reload();
   await expect(detail.getByRole("heading")).toHaveText("Berries for Ada");
-  await launcher.getByRole("button", { name: "Log off" }).click();
+  await expect(launcher.getByRole("button", { name: "Log off" })).toHaveCount(0);
+  const systemMenu = page.locator("summary").filter({ hasText: "JamOS" });
+  await systemMenu.focus();
+  await systemMenu.press("Enter");
+  await page.keyboard.press("Tab");
+  const logOff = page.getByRole("button", { name: "Log off" });
+  await expect(logOff).toBeFocused();
+  await logOff.press("Escape");
+  await expect(systemMenu).toBeFocused();
+  await systemMenu.click();
+  await logOff.click();
   await expect(page.getByLabel("User name")).toBeVisible();
   await expect(launcher).toHaveCount(0);
   await page.goBack();
@@ -147,4 +158,134 @@ test("a message in the wrong folder cannot create a read receipt", async ({ page
   await expect(page.getByRole("alert")).toHaveText("Could not open this message.");
   await expect(page.getByRole("article")).toHaveCount(0);
   expect(api.receiptCount()).toBe(0);
+});
+
+test("the signed-in desktop stays empty until an app is opened", async ({ page }) => {
+  await strawberry(page, "Ada");
+  await page.goto("/");
+  const mailbox = page.getByRole("button", { name: "Mailbox", exact: true });
+  await expect(mailbox).toBeVisible();
+  await expect(page.getByRole("main").getByRole("region")).toHaveCount(0);
+  await mailbox.click();
+  await expect(page.getByRole("heading", { name: "Mailbox" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("main").getByRole("region")).toHaveCount(0);
+});
+
+test("an interrupted session refresh keeps the current desktop usable", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await strawberry(page, "Ada");
+  await page.goto("/");
+  const mailbox = page.getByRole("button", { name: "Mailbox", exact: true });
+  await expect(mailbox).toBeVisible();
+  let failures = 0;
+  await page.route("**/admin/api/session", async (route) => {
+    failures++;
+    await route.fulfill({ status: 503 });
+  });
+  await page.clock.runFor(6_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => failures).toBeGreaterThanOrEqual(2);
+  await mailbox.click();
+  await expect(page.getByRole("heading", { name: "Mailbox" })).toBeVisible();
+  await expect(page.getByText("Could not reach Strawberry.")).toHaveCount(0);
+});
+
+test("Mailbox and Keychain keep independent window state", async ({ page }) => {
+  await strawberry(page, "Ada", null, ["mailbox", "keys"]);
+  await page.route("**/admin/api/keys", (route) =>
+    route.fulfill({ json: { apps: [], keys: [], servers: [], commutes: [] } }),
+  );
+  await page.goto("/mailbox/inbox/berry");
+  await expect(page.getByRole("article")).toContainText("Berries for Ada");
+  const mail = page.getByRole("region", { name: "Mailbox", exact: true });
+  const title = mail.getByRole("button", { name: "Move Mailbox" });
+  await title.press("Shift+ArrowDown");
+  const y = () => mail.evaluate((el) => el.getBoundingClientRect().y);
+  const moved = await y();
+  await page.getByRole("tab", { name: "Sent" }).click();
+  expect(await y()).toBe(moved);
+  await page.getByRole("button", { name: "Keychain", exact: true }).click();
+  await expect(page.getByText("No active keys.")).toBeVisible();
+  const keys = page.getByRole("region", { name: "Keychain", exact: true });
+  const tabInset = (window: typeof keys) =>
+    window.evaluate((el) => {
+      const tabs = el.querySelector("[role=tablist]");
+
+      if (!tabs) {
+        throw new Error("Missing tab strip");
+      }
+
+      return tabs.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    });
+  expect(await tabInset(keys)).toBe(await tabInset(mail));
+  await expect(mail).toHaveCSS("box-shadow", "none");
+  const controls = keys.locator("header > button");
+  await expect(controls).toHaveCount(1);
+  await expect(controls).toHaveAccessibleName("Minimize Keychain");
+  expect(
+    await controls.evaluate(
+      (el) =>
+        el.clientWidth === el.clientHeight && el === el.parentElement?.firstElementChild,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "New key…" }).click();
+  const sheet = keys.getByRole("dialog", { name: "New device key" });
+  await expect(sheet.getByLabel("Device name")).toBeFocused();
+  await expect(keys.locator("[role=tablist]")).toBeVisible();
+  await page.getByLabel("Device name").fill("Kitchen radio");
+  await page.getByRole("button", { name: "Minimize Keychain" }).click();
+  await expect(page).toHaveURL(/\/mailbox\/sent$/);
+  expect(await y()).toBe(moved);
+  await page.getByRole("button", { name: "Keychain", exact: true }).click();
+  await expect(page.getByLabel("Device name")).toHaveValue("Kitchen radio");
+  await sheet.getByLabel("Device name").press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(keys.getByRole("button", { name: "New key…" })).toBeFocused();
+});
+
+test("key issuance sends each selected scope and both commute IDs", async ({ page }) => {
+  await strawberry(page, "Ada", null, ["keys"]);
+  const commutes = [
+    { id: "outbound", label: "Home to work" },
+    { id: "return", label: "Work to home" },
+  ];
+  let payload: unknown;
+  await page.route("**/admin/api/keys", (route) => {
+    if (route.request().method() === "POST") {
+      payload = route.request().postDataJSON();
+
+      return route.fulfill({ status: 201, json: { secret: "sample-test-key" } });
+    }
+
+    return route.fulfill({
+      json: {
+        keys: [],
+        apps: [
+          { id: "mailbox", name: "Mailbox", scopes: ["mailbox:read", "mailbox:write"] },
+          { id: "muni", name: "Muni", scopes: ["muni:read"] },
+        ],
+        servers: [],
+        commutes,
+      },
+    });
+  });
+  await page.goto("/keys");
+  await page.getByRole("button", { name: "New key…" }).click();
+  await page.getByLabel("Device name").fill("Transit radio");
+  await page.getByLabel("mailbox:write").check();
+  await page.getByLabel("muni:read").check();
+  await page.getByLabel("Home to work").check();
+  await page.getByLabel("Work to home").check();
+  await page.getByRole("button", { name: "Create key" }).click();
+  await expect(page.getByRole("dialog")).toContainText("sample-test-key");
+  expect(payload).toEqual({
+    label: "Transit radio",
+    scopes: ["mailbox:write", "muni:read"],
+    lifetime: "90",
+    server_id: null,
+    commute_ids: ["outbound", "return"],
+  });
 });

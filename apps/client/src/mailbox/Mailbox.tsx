@@ -1,3 +1,4 @@
+import { PhraseSettings } from "../monitors/Settings";
 import { useState } from "react";
 import {
   Button,
@@ -19,10 +20,11 @@ const folders = [
 ] as const;
 
 type Props = {
+  managePhrases: boolean;
   route: MailboxRoute;
   userId: string;
   csrf: string;
-  refreshSession: () => Promise<void>;
+  refreshSession: (invalidate?: boolean) => Promise<void>;
 };
 
 type ContentsProps = Pick<Props, "route" | "csrf" | "refreshSession"> & {
@@ -80,7 +82,27 @@ function FolderContents({
   );
 }
 
-export function Mailbox({ route, userId, csrf, refreshSession }: Props) {
+export function Mailbox(props: Props) {
+  const [settings, open] = useState(false);
+
+  return (
+    <WindowFrame
+      title="Mailbox"
+      sheet={settings ? <PhraseSettings close={() => open(false)} /> : null}
+    >
+      <FolderView key={props.route.folder} {...props} showSettings={() => open(true)} />
+    </WindowFrame>
+  );
+}
+
+function FolderView({
+  route,
+  userId,
+  csrf,
+  refreshSession,
+  managePhrases,
+  showSettings,
+}: Props & { showSettings: () => void }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const { page, message, error, reload } = useMailbox(
     route,
@@ -96,34 +118,36 @@ export function Mailbox({ route, userId, csrf, refreshSession }: Props) {
   }
 
   return (
-    <WindowFrame title="Mailbox">
-      <Tabs label="Folders" options={folders} value={route.folder} onChange={openFolder}>
-        {error ? (
-          <Pane>
-            <p role="alert">{error}</p>
-            <Button onClick={reload}>Retry</Button>
-          </Pane>
-        ) : (
-          <FolderContents
-            route={route}
-            page={page}
-            message={message}
-            csrf={csrf}
-            refreshSession={refreshSession}
-            onRead={reload}
-          />
-        )}
-        {(cursor || next) && (
-          <Pane>
-            <Stack>
-              {cursor && (
-                <Button onClick={() => changePage(null)}>Newest messages</Button>
-              )}
-              {next && <Button onClick={() => changePage(next)}>Older messages</Button>}
-            </Stack>
-          </Pane>
-        )}
-      </Tabs>
-    </WindowFrame>
+    <Tabs
+      command={managePhrases ? { label: "Phrases…", run: showSettings } : undefined}
+      label="Folders"
+      options={folders}
+      value={route.folder}
+      onChange={openFolder}
+    >
+      {error ? (
+        <Pane>
+          <p role="alert">{error}</p>
+          <Button onClick={reload}>Retry</Button>
+        </Pane>
+      ) : (
+        <FolderContents
+          route={route}
+          page={page}
+          message={message}
+          csrf={csrf}
+          refreshSession={refreshSession}
+          onRead={reload}
+        />
+      )}
+      {(cursor || next) && (
+        <Pane>
+          <Stack>
+            {cursor && <Button onClick={() => changePage(null)}>Newest messages</Button>}
+            {next && <Button onClick={() => changePage(next)}>Older messages</Button>}
+          </Stack>
+        </Pane>
+      )}
+    </Tabs>
   );
 }

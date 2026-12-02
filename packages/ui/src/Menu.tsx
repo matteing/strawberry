@@ -1,11 +1,15 @@
 import { useEffect, useRef } from "react";
 
+import { Icon, type IconName } from "./Icon";
+
 // A native disclosure keeps every command reachable with Tab.
 export function Menu({
   label,
   commands,
+  icon,
 }: {
   label: string;
+  icon?: IconName;
   commands: readonly { label: string; run: () => void }[];
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -45,7 +49,10 @@ export function Menu({
         }
       }}
     >
-      <summary>{label}</summary>
+      <summary>
+        {icon && <Icon name={icon} />}
+        {label}
+      </summary>
       <div>
         {commands.map((command) => (
           <button

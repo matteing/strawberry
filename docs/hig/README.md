@@ -63,7 +63,9 @@ Import from `@strawberry/ui`. Import `@strawberry/ui/theme.css` once at the desk
 
 | Need | Use |
 | --- | --- |
-| Window or modal | Desktop, WindowFrame, Pane, Dialog |
+| Desktop and window | Desktop, WindowFrame, Pane |
+| Window-scoped task | Sheet in the WindowFrame sheet slot |
+| Destructive confirmation | Dialog |
 | Labeled input | Field, Select, Checkbox |
 | Command or group | Button, ActionRow, Toolbar, Menu |
 | Switch views or read records | Tabs, ListDetail, Table, EmptyState |
@@ -76,7 +78,7 @@ Components expose named choices. The public signatures omit style objects, class
 1. Open Log on. Tab through both fields and submit with Enter. Try an empty user name and check the associated error.
 2. In Mailbox, choose Desk and use the arrow keys on Inbox and Sent. At phone width, check the long message and horizontal overflow.
 3. In UI Kit → Controls, switch among Ready, Pending, Disabled, and Validation error. Use Examples to try a long device name.
-4. In API Keys, open Revoke key, cancel with Escape, then confirm. Check initial focus, focus return, and the empty state.
+4. In Keychain, open Revoke key, cancel with Escape, then confirm. Check initial focus, focus return, and the empty state.
 5. Run `mise run ui:check`, `mise run ui:build`, and `mise run ui:test`. Install the test browser once with `npx playwright install chromium`. CI uploads the built gallery with the release artifacts.
 
 ### Editing the React implementation
@@ -94,3 +96,157 @@ both run the same Tailwind Vite plugin and preserve the native control styles.
 Run `npm run ui:check` for type-aware ESLint, strict TypeScript, and the kit
 boundary test. Run `npm run ui:test` for keyboard navigation, small-screen
 layout, session navigation, and read-receipt behavior.
+
+## Desktop windows
+
+Use `WindowDesktop` for signed-in apps. Register one labeled dock item and one
+`WindowFrame` per app. The dock opens, raises, or restores that app. A single square button with a 6 px top-left corner, 2 px on its other corners, and a centered minus at the left hides the
+window and preserves its selection, draft, size, and position. Minimizing
+the last visible app reveals the desktop. Session entry and modal
+confirmations use their own fixed frames.
+
+Center the first dock slot in the usable workspace between the menu and dock.
+Measure from the center of the window. Each successive dock slot adds
+18 px on both axes, repeating after five slots. Clamp the whole frame to the
+workspace on small screens. Raising a window changes its stacking order.
+Inactive windows use 72% opacity across the entire frame, a plain muted title bar, and a flat border. Honor reduced transparency and forced colors with an opaque frame. The active
+title bar centers its title within the draggable area. Leave 4 px before the square and 4 px between the square and the rules. Extend the rules to the right inset without reserving a second control slot.
+
+| Frame | Opening width | Minimum resize width | Manual resize ratio (width / height) |
+| --- | ---: | ---: | ---: |
+| Compact form | 360 px | 320 px | 4:3 |
+| Application | 576 px | 420 px | 4:3 |
+| Wide inspector | 720 px | 560 px | 3:2 |
+
+Use the same frame ratio at opening and throughout resizing. Dragging changes only position. Scroll long content within the frame. Dragging the lower-right grip sizes the outer
+frame at the profile’s ratio and fixes its upper-left corner. Preserve that
+size when content changes. Available desktop space takes precedence over the
+minimum width. Keep the menu, dock, title bar, and grip reachable. Focus the
+title or grip and press an arrow to move or resize. Shift multiplies the step
+from 8 to 32 px.
+
+## Choosing a window layout
+
+Use one column when the person can read or complete the view in order.
+Compose `WindowFrame → Pane → Stack`. For sibling views, insert one `Tabs`
+between the frame and its content. The folder strip spans the whole window,
+including both columns when the selected view is split. Keep tab labels stable.
+Arrow keys move between tabs, and Home and End choose the first and last.
+Use the trailing command slot for one collection action such as New key.
+
+Use two columns when the person needs to see the result while choosing or
+adjusting its source. Put the source on the left and the result on the right.
+Both panes meet the frame edges. Put padding inside text or control groups.
+Use the wide profile for inspectors (720 × 480 initially). Its source column
+uses 30% of the width with a 12 rem minimum. At 520 px of window width or
+less, stack the source above the result. Across two columns each pane scrolls
+independently; in the stacked layout the window body scrolls under the tabs.
+
+| Gallery view | Composition | Interaction |
+| --- | --- | --- |
+| Notebook | Tabs → Pane → Stack | Read one note in order. |
+| Devices | Tabs → ListDetail | Select one device on the left to inspect its properties on the right. |
+| Commutes | Tabs → SplitView with controls and PreviewCard | Change departure or arrival settings once to update both sample trips in place. |
+| Postcard | Tabs → SplitView with controls and CoverImage | Choose the crop focus and resize the window to preview the image edge to edge. |
+
+`ListDetail` supplies selection and list rows. For settings, pass labeled
+controls inside `Pane` and `Stack` to the `sidebar` of `SplitView`. Use a
+`PreviewCard` for each independently recognizable result, with its name as
+the heading. Use a plain detail pane for a single record. A cover image goes
+directly in the result column. It preserves its intrinsic proportions, crops
+to fill the available pane, and accepts a left, center, or right focal point.
+Use cover cropping for art and photos where losing an edge is acceptable.
+
+```tsx
+<Tabs label="Transit views" options={views} value={view} onChange={setView}>
+  <SplitView sidebar={<Pane><DepartureControls /></Pane>}>
+    <Pane>
+      <Stack>
+        {trips.map(trip => (
+          <PreviewCard key={trip.id} title={trip.name}>
+            <ArrivalTimes trip={trip} />
+          </PreviewCard>
+        ))}
+      </Stack>
+    </Pane>
+  </SplitView>
+</Tabs>
+```
+
+Open **UI Kit → Guidelines → Open layout samples** in the Vite gallery,
+or append `?study=layouts` to its URL.
+
+## Collection inspectors
+
+Choose the wide frame for a collection of named objects with several
+properties. Put mutually exclusive, stable filters in one row of `Tabs`
+directly beneath the title bar and above `ListDetail`. Let the tab strip and split view meet the frame edges. The enclosing pane owns the content inset (24 px normally, 16 px on narrow screens). EmptyState supplies text only, so empty, loading, and populated text align to the same content edge. Keep one selected row, with its name and a short identifying
+detail on the left. Use `Properties` for aligned label/value pairs on the
+right. At 520 px of available window width or less, stack list and detail.
+Stretch both columns to the lower edge of the window and scroll long columns independently. In a stacked layout, scroll the panes together beneath the filter strip. Place actions with the object they affect.
+
+Keychain opens on Active. Use Revoked for historical keys and preserve access
+to their details. After a confirmed revocation, select that same device under
+Revoked. Give empty filters one short sentence and keep New key available.
+
+
+Use folder tabs for sibling views. All tabs share a 30 px minimum height and 4 px upper corners. Keep their dimensions fixed across selection. Use shaded paper for inactive tabs and an open lower edge for the selected tab. Reserve pink for selection in the list. Keep the collection command in its own
+raised button at the trailing edge.
+
+Keep the primary collection command visible while the records scroll. In Keychain,
+place New key at the trailing end of the pinned filter strip. Keep Revoke with
+the selected key’s details. Reserve the concluding action row for commands that
+finish a task, such as Create and Cancel. This applies Apple’s toolbar guidance
+and the Windows distinction between commands and dialog commit buttons.
+[Apple HIG on toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)
+and [Windows desktop dialog guidance](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-dialog-box).
+
+## Sheets
+
+Use a `Sheet` for a short task owned by one window, such as creating a key.
+Give the sheet a concise task title. Pass it to the window’s single `sheet`
+slot and keep the inspector in the window body. The kit attaches the sheet
+under the title bar and lets long sheet content scroll within the window.
+The owner’s body stays visible and inert. Other windows and the dock stay
+usable. Minimizing and restoring the owner preserves the draft.
+
+```tsx
+<WindowFrame
+  title="Keychain"
+  size="wide"
+  sheet={creating ? (
+    <Sheet title="New device key" onCancel={cancel}>
+      <KeyForm onCancel={cancel} onSubmit={issueKey} />
+    </Sheet>
+  ) : null}
+>
+  <DeviceInspector />
+</WindowFrame>
+```
+
+The app owns visibility, form state, and actions. Use a labeled Cancel button
+and pass the same handler to `onCancel` for Escape. While a request must
+finish, disable Cancel and omit the handler. For a one-time result, show it
+in the sheet with a Done button so the user chooses when to dismiss it.
+
+Opening the sheet focuses its first enabled field or button, falling back to
+the sheet itself. Keep the invoking control mounted so dismissing the sheet
+can return focus to it. Use `Dialog` for destructive confirmations that need
+the desktop’s full attention.
+
+## Wizard windows
+
+Use a wizard when an earlier choice determines later settings or when the user
+needs to review several grants together. Keep short, independent forms on one
+sheet. The gallery’s Keychain prototype has device, app access, optional
+connections, and review steps. A Mailbox-only key skips connections. Muni read access requires one or more owned commutes: use independent checkboxes. Minecraft read or write access binds one server; directory-only access skips the binding. Present each grantable scope independently and show the exact grants and selected resources at review.
+
+Every wizard launcher carries the kit’s magic wand immediately before its
+verb label. Use `<Button opens="wizard">` or set `opens: "wizard"` on a tab
+strip command. Reserve the wand for launching a guided flow.
+
+Register the wizard as a separate task in `WindowDesktop`. The `Wizard` primitive supplies its own wide window frame. Give the open wizard one dock entry; relaunching restores its draft. Give steps stable IDs, a short title, content,
+and a validity flag where needed. Keep one draft in the owner across steps.
+Show named stages in a rail (across the top on narrow windows), with aligned square number markers, a filled marker on the current stage and checks on completed stages. Preserve answers on Back. Keep the frame height and footer fixed across stages; scroll the page content independently. Next validates and advances.
+Use compact, label-sized navigation buttons. Frame the wide stage rail with a static strawberry runner along its outer edge and an illustrated fruiting branch below the labels. Keep the compact stage strip clear of artwork. The final button names the operation and performs it only after review.
+Cancel and Escape discard the draft. Show a one-time result in the same window.

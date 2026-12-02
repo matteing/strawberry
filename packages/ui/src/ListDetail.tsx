@@ -1,36 +1,38 @@
 import type { ReactNode } from "react";
 
+import { SplitView } from "./SplitView";
+
 type Entry = { id: string; title: string; preview: string };
 
-export function ListDetail({
-  label,
-  items,
-  selected,
-  onSelect,
-  children,
-}: {
+type ListProps = {
   label: string;
   items: readonly Entry[];
   selected: string | null;
   onSelect: (id: string) => void;
-  children: ReactNode;
-}) {
+};
+
+export function ItemList({ label, items, selected, onSelect }: ListProps) {
   return (
-    <div className="jam-split">
-      <nav className="jam-list" aria-label={label}>
-        {items.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            aria-current={item.id === selected ? true : undefined}
-            onClick={() => onSelect(item.id)}
-          >
-            <strong>{item.title}</strong>
-            <span>{item.preview}</span>
-          </button>
-        ))}
-      </nav>
+    <nav className="jam-list" aria-label={label}>
+      {items.map((item) => (
+        <button
+          type="button"
+          key={item.id}
+          aria-current={item.id === selected ? true : undefined}
+          onClick={() => onSelect(item.id)}
+        >
+          <strong>{item.title}</strong>
+          <span>{item.preview}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function ListDetail({ children, ...list }: ListProps & { children: ReactNode }) {
+  return (
+    <SplitView sidebar={<ItemList {...list} />}>
       <article className="jam-letter">{children}</article>
-    </div>
+    </SplitView>
   );
 }

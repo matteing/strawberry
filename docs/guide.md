@@ -78,15 +78,17 @@ Register its ID, scopes, eligible roles and policy module in `Strawberry.Apps`. 
 
 ## Connect Apple Music
 
-Strawberry supports one publishing account. Configure `MUSIC_ENCRYPTION_KEYS` as a server secret before connecting it. The value is a JSON object mapping key versions to Base64-encoded 32-byte keys. Generate the initial value privately:
+Each Strawberry superuser can connect one Apple Music account. Their signing key, Apple grant, polling state, library metadata and listening history belong to that owner. Music REST requests and socket tickets use the Strawberry device key’s owner. Configure `MUSIC_ENCRYPTION_KEYS` as a server secret before connecting an account. The value is a JSON object mapping key versions to Base64-encoded 32-byte keys. Generate the initial value privately:
 
 ```sh
 printf '{"1":"%s"}\n' "$(openssl rand -base64 32)"
 ```
 
+Upgrading from the single-account schema discards the previous connection, cached tracks and listening archive. Each owner must add their signing key and authorize Apple Music after migration.
+
 Keep the keyring with your backup credentials. The highest version encrypts new values. Keep older versions available while any stored credential or backup still uses them.
 
-1. Sign in as the Strawberry superuser. Open **Music → Add a signing key**.
+1. Sign in as the Strawberry superuser who will own this connection. Open **Music → Add a signing key**.
 2. Enter the Apple Developer Team ID and Key ID, upload the MusicKit `.p8` file, and confirm your Strawberry password. Strawberry checks the key with Apple before activating it.
 3. On **Music → Connection**, choose **Connect Apple Music** and complete Apple’s consent flow. Use the account whose listening history you want to publish. A successful connection schedules the first Oban poll.
 4. If Apple revokes the grant, return to this screen and choose **Reconnect Apple Music**. Use **Clear Apple sign-in** if MusicKit keeps returning a rejected grant. Replace the `.p8` separately if Apple rejects the signing key.
@@ -167,7 +169,7 @@ and current notices. Agent clients notify once for each new notice ID. Remember
 active IDs across timeouts and 503 responses. Drop an ID only when a successful
 snapshot shows it has cleared. An empty list requires no action.
 
-Music retries temporary Apple failures quietly. The Music connection screen
+Public status reports shared decoder health. Account-specific authorization and polling status appear in the owner’s Music view. Music retries temporary Apple failures quietly. The Music connection screen
 explains what needs attention. Three independent failures in the same decoder
 open a notice. An hourly Oban job also resolves known motion covers and uses a
 second album to check a suspicious result. Static albums are expected.

@@ -15,7 +15,13 @@ function loginError(error: unknown) {
   return "Could not log on. Try again.";
 }
 
-export function Login({ csrf, refresh }: { csrf: string; refresh: () => Promise<void> }) {
+export function Login({
+  csrf,
+  refresh,
+}: {
+  csrf: string;
+  refresh: (invalidate?: boolean) => Promise<void>;
+}) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -31,7 +37,7 @@ export function Login({ csrf, refresh }: { csrf: string; refresh: () => Promise<
 
     try {
       await login(csrf, username, password);
-      await refresh();
+      await refresh(true);
     } catch (err) {
       setError(loginError(err));
 

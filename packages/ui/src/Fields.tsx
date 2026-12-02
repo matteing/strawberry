@@ -107,3 +107,28 @@ export function Checkbox({
     </label>
   );
 }
+
+export function FileField({
+  label,
+  accept,
+  onChange,
+}: {
+  label: string;
+  accept: string;
+  onChange: (file: File | null) => void;
+}) {
+  const id = useId();
+
+  return (
+    <div className="jam-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="file"
+        accept={accept}
+        required
+        onChange={(event) => onChange(event.currentTarget.files?.[0] ?? null)}
+      />
+    </div>
+  );
+}

@@ -6,7 +6,7 @@ import { Guidelines } from "./Guidelines";
 
 const pages = [
   { value: "controls", label: "Controls" },
-  { value: "keys", label: "API Keys" },
+  { value: "keys", label: "Keychain" },
   { value: "guidelines", label: "Guidelines" },
 ] as const;
 const specimens = {

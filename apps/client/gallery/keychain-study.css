@@ -1,0 +1,44 @@
+[data-filter-study="segmented"] [role="tablist"] {
+  margin: var(--spacing-2) 0 var(--spacing-2) var(--spacing-3);
+  align-self: center;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+[data-filter-study="segmented"] [role="tablist"] button {
+  padding: var(--spacing-1) var(--spacing-2);
+  border: var(--line);
+  border-radius: 0;
+  background: var(--color-paper);
+}
+[data-filter-study="segmented"] [role="tablist"] button + button {
+  border-inline-start: 0;
+}
+[data-filter-study="segmented"] [role="tablist"] button:first-child {
+  border-radius: var(--radius-button) 0 0 var(--radius-button);
+}
+[data-filter-study="segmented"] [role="tablist"] button:last-child {
+  border-radius: 0 var(--radius-button) var(--radius-button) 0;
+}
+[data-filter-study="segmented"] [role="tablist"] button:only-child {
+  border-radius: var(--radius-button);
+}
+[data-filter-study="segmented"] [role="tablist"] button[aria-selected="true"] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+[data-filter-study="underline"] [role="tablist"] {
+  align-self: center;
+  margin-block: var(--spacing-2);
+  gap: var(--spacing-3);
+}
+[data-filter-study="underline"] [role="tablist"] > [role="tab"] {
+  padding: var(--spacing-1) 2px;
+  background: transparent;
+  color: var(--color-ink);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+[data-filter-study="underline"] [role="tablist"] > [aria-selected="true"] {
+  border-bottom-color: var(--color-ink);
+}

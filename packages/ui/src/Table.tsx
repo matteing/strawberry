@@ -2,17 +2,17 @@ import type { ReactNode } from "react";
 
 export function Table({
   caption,
+  label,
   columns,
   rows,
-}: {
-  caption: string;
+}: ({ caption: string; label?: never } | { caption?: never; label: string }) & {
   columns: readonly string[];
   rows: readonly { id: string; cells: readonly ReactNode[] }[];
 }) {
   return (
     <div className="jam-table-scroll">
-      <table className="jam-table">
-        <caption>{caption}</caption>
+      <table className="jam-table" aria-label={label}>
+        {caption && <caption>{caption}</caption>}
         <thead>
           <tr>
             {columns.map((column) => (

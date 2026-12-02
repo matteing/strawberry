@@ -7,8 +7,8 @@ defmodule StrawberryWeb.MusicChannel do
   @impl true
   def join("music:public", _, socket) do
     if authorized?(socket) do
-      Phoenix.PubSub.subscribe(Strawberry.PubSub, "music:snapshots")
-      snapshot = Snapshot.build(Music.account())
+      Phoenix.PubSub.subscribe(Strawberry.PubSub, Music.topic(socket.assigns.actor.user_id))
+      snapshot = Snapshot.build(Music.account(socket.assigns.actor.user_id))
       Process.send_after(self(), :check_access, 30_000)
       {:ok, snapshot, remember(socket, snapshot)}
     else
@@ -27,7 +27,7 @@ defmodule StrawberryWeb.MusicChannel do
   end
 
   def handle_info({:expiry, revision}, %{assigns: %{revision: revision}} = socket) do
-    deliver(Snapshot.build(Music.account()), socket)
+    deliver(Snapshot.build(Music.account(socket.assigns.actor.user_id)), socket)
   end
 
   def handle_info({:expiry, _}, socket), do: {:noreply, socket}

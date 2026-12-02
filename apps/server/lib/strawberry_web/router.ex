@@ -100,6 +100,45 @@ defmodule StrawberryWeb.Router do
     delete "/session", BrowserSessionController, :delete
   end
 
+  scope "/admin/api", StrawberryWeb do
+    pipe_through [:jamos, :signed_in]
+    get "/muni/settings", BrowserSettingsController, :muni
+    put "/muni/locations/:role", BrowserSettingsController, :location
+    delete "/muni/locations/:role", BrowserSettingsController, :remove
+    delete "/muni/grants/:id/:key", BrowserSettingsController, :ungrant
+    get "/minecraft/settings", BrowserSettingsController, :servers
+    post "/minecraft/servers", BrowserSettingsController, :register
+    post "/minecraft/servers/:id", BrowserSettingsController, :server
+    get "/music/history", BrowserSettingsController, :history
+    get "/mailbox/phrases", BrowserSettingsController, :phrases
+    post "/mailbox/phrases", BrowserSettingsController, :phrase
+    put "/mailbox/phrases/:id", BrowserSettingsController, :phrase
+    delete "/mailbox/phrases/:id", BrowserSettingsController, :retire
+  end
+
+  scope "/admin/api/music/connection", StrawberryWeb do
+    pipe_through [:jamos, :signed_in]
+    get "/", MusicAdminController, :settings
+    post "/begin", MusicAdminController, :browser_begin
+    post "/complete", MusicAdminController, :complete_authorization
+    post "/signing-key", MusicAdminController, :save_key
+  end
+
+  scope "/admin/api/monitor", StrawberryWeb do
+    pipe_through [:jamos, :signed_in]
+    get "/music", BrowserMonitorController, :music
+    get "/muni", BrowserMonitorController, :muni
+    get "/minecraft", BrowserMonitorController, :minecraft
+    get "/tasks", BrowserMonitorController, :tasks
+  end
+
+  scope "/admin/api/keys", StrawberryWeb do
+    pipe_through [:jamos, :signed_in]
+    get "/", BrowserKeyController, :index
+    post "/", BrowserKeyController, :create
+    delete "/:id", BrowserKeyController, :revoke
+  end
+
   scope "/admin/api/mailbox", StrawberryWeb do
     pipe_through [:jamos, :signed_in]
     get "/events", MailboxEventsController, :index
