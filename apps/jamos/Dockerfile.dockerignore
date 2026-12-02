@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!packages/
+!packages/ui/
+!packages/ui/**
+!apps/
+!apps/jamos/
+!apps/jamos/**
+**/node_modules
+**/dist
+apps/jamos/gallery
+apps/jamos/tests

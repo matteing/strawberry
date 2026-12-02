@@ -56,4 +56,10 @@ run = "docker build -t strawberry:local ."
 depends = ["web:check", "js:check", "ui:check", "paper:check"]
 
 [tasks.build]
-depends = ["web:build", "ui:build", "paper:build"]
+depends = ["web:build", "ui:build", "jamos:build", "paper:build"]
+
+[tasks."jamos:dev"]
+run = "npm run jamos:dev"
+
+[tasks."jamos:build"]
+run = "npm run jamos:build"

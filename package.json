@@ -9,7 +9,9 @@
     "gallery": "npm run dev -w @strawberry/jamos",
     "ui:check": "tsc --noEmit && node --test scripts/ui-boundaries.test.mjs",
     "ui:build": "npm run build -w @strawberry/jamos",
-    "ui:test": "playwright test"
+    "ui:test": "playwright test",
+    "jamos:dev": "npm run live -w @strawberry/jamos",
+    "jamos:build": "npm run build:live -w @strawberry/jamos"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

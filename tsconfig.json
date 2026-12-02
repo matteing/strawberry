@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["packages/ui/src", "apps/jamos/gallery"]
+  "include": ["packages/ui/src", "apps/jamos/gallery", "apps/jamos/src"]
 }

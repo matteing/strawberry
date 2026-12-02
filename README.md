@@ -51,3 +51,25 @@ Idk, it's a tasty fruit. It's wholesome.
 ## License
 
 [MIT](LICENSE). Bundled fonts follow their own terms. [Young Serif](apps/server/priv/static/fonts/YoungSerif-LICENSE.txt) · [Sergio Hand](apps/server/priv/static/fonts/SergioHand-NOTICE.txt).
+
+### JamOS
+
+Run `mise run ui:install` once. Use `mise run ui:gallery` to live-edit the
+shared kit with React Fast Refresh. Run `mise run ui:build` to generate the
+standalone gallery in `apps/jamos/gallery/dist`.
+
+For the connected desktop, start Phoenix with `mise run dev` and launch
+`mise run jamos:dev` in another terminal. Open `http://localhost:5174`.
+Vite proxies browser API calls to the local Phoenix server on port 4000.
+`mise run jamos:build` produces the production SPA in `apps/jamos/dist`.
+
+JamOS runs at `my.matteing.com` and uses the existing Phoenix cookie at
+`jam.matteing.com`. Each browser mailbox stream uses that session and
+subscribes to its owner's events. Opening or reconnecting the stream
+refreshes the current folder and message.
+
+The **Release JamOS** workflow deploys main independently using
+`fly.jamos.toml`. Provision the `matteing-jamos` Fly app, attach
+`my.matteing.com`, and store an app-scoped deploy token as
+`JAMOS_FLY_API_TOKEN` in the `jamos-production` GitHub environment before
+the first release. Deploy the Phoenix browser API before releasing the SPA.

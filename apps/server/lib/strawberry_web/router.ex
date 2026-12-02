@@ -77,6 +77,37 @@ defmodule StrawberryWeb.Router do
     oban_dashboard("/tasks", on_mount: [{StrawberryWeb.BackofficeAuth, :superuser}])
   end
 
+  pipeline :jamos do
+    plug :fetch_session
+    plug :protect_from_forgery
+  end
+
+  pipeline :signed_in do
+    plug :require_browser_actor
+  end
+
+  defp require_browser_actor(conn, _opts) do
+    case Strawberry.Accounts.session_user(get_session(conn, :session_token)) do
+      nil -> conn |> send_resp(401, "") |> halt()
+      user -> assign(conn, :actor, user)
+    end
+  end
+
+  scope "/admin/api", StrawberryWeb do
+    pipe_through :jamos
+    get "/session", BrowserSessionController, :show
+    post "/session", BrowserSessionController, :create
+    delete "/session", BrowserSessionController, :delete
+  end
+
+  scope "/admin/api/mailbox", StrawberryWeb do
+    pipe_through [:jamos, :signed_in]
+    get "/events", MailboxEventsController, :index
+    get "/messages", MailboxController, :index
+    get "/messages/:id", MailboxController, :show
+    put "/messages/:id/read", MailboxController, :read
+  end
+
   pipeline :api do
     plug :require_actor
   end

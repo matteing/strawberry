@@ -1,0 +1,26 @@
+name: Release JamOS
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: jamos-production
+      url: https://my.matteing.com
+    concurrency: jamos-fly-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@98172f70657cb3e15db199af139be99bd3e61200
+        with:
+          version: '0.5.22'
+      - name: Deploy JamOS
+        env:
+          FLY_API_TOKEN: ${{ secrets.JAMOS_FLY_API_TOKEN }}
+        run: flyctl deploy --config fly.jamos.toml --remote-only --ha=false
+      - name: Check the public Mailbox entry point
+        run: curl --fail --silent --show-error https://my.matteing.com/mailbox/inbox | grep -F '<title>JamOS</title>'

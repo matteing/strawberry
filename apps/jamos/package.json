@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite gallery",
-    "build": "vite build gallery"
+    "build": "vite build gallery",
+    "live": "vite",
+    "build:live": "vite build"
   },
   "dependencies": {
     "@strawberry/ui": "0.0.0",

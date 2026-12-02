@@ -15,3 +15,5 @@
 node_modules/
 /apps/jamos/gallery/dist/
 /test-results/
+
+/apps/jamos/dist/
