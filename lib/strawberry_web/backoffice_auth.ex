@@ -11,7 +11,8 @@ defmodule StrawberryWeb.BackofficeAuth do
   def call(conn, :superuser), do: conn |> send_resp(403, "Forbidden") |> halt()
 
   def call(conn, _options) do
-    conn = put_resp_header(conn, "cache-control", "no-store")
+    # Dashboard asset handlers set immutable caching when they send the response.
+    conn = register_before_send(conn, &put_resp_header(&1, "cache-control", "no-store"))
 
     case Accounts.session_user(get_session(conn, :session_token)) do
       nil -> conn |> redirect(to: ~p"/admin/login") |> halt()
