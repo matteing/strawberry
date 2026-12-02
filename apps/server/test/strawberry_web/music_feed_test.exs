@@ -25,6 +25,12 @@ defmodule StrawberryWeb.MusicFeedTest do
     assert %{"tracks" => [], "unavailable" => true} =
              json_response(get(bearer(ctx.website), "/v1/music/recent"), 200)
 
+    assert %{
+             "recent" => %{"tracks" => [], "unavailable" => true},
+             "current" => %{"playback" => nil}
+           } =
+             json_response(get(bearer(ctx.website), "/v1/music/snapshot?view=bar"), 200)
+
     assert json_response(get(bearer(ctx.website), "/v1/music/bar-scene"), 422)
     assert json_response(get(bearer(ctx.website), "/v1/music/bar-scene?track_id=missing"), 404)
     assert json_response(get(bearer(ctx.website), "/v1/music/history"), 403)

@@ -13,6 +13,19 @@ defmodule StrawberryWeb.MusicController do
 
   plug :authorize
 
+  def snapshot(conn, %{"view" => "bar"}) do
+    snapshot = Snapshot.build(Music.account())
+    fields = ~w(id name artist artwork_url)
+    playback = snapshot.current.playback
+    current = if playback, do: %{track: Map.take(playback.track, fields)}
+    tracks = snapshot.recent.tracks |> Enum.take(1) |> Enum.map(&Map.take(&1, fields))
+
+    json(conn, %{
+      current: %{playback: current, sync_status: snapshot.current.sync_status},
+      recent: %{tracks: tracks, unavailable: snapshot.recent.unavailable}
+    })
+  end
+
   def snapshot(conn, _), do: json(conn, Snapshot.build(Music.account()))
   def current(conn, _), do: json(conn, Snapshot.build(Music.account()).current)
   def recent(conn, _), do: json(conn, Snapshot.build(Music.account()).recent)

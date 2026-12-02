@@ -1232,19 +1232,46 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "current",
-                    "recent"
-                  ],
-                  "properties": {
-                    "current": {
-                      "$ref": "#/components/schemas/MusicCurrent"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "current",
+                        "recent"
+                      ],
+                      "properties": {
+                        "current": {
+                          "$ref": "#/components/schemas/MusicCurrent"
+                        },
+                        "recent": {
+                          "$ref": "#/components/schemas/MusicRecent"
+                        }
+                      }
                     },
-                    "recent": {
-                      "$ref": "#/components/schemas/MusicRecent"
+                    {
+                      "type": "object",
+                      "required": [
+                        "current",
+                        "recent"
+                      ],
+                      "properties": {
+                        "current": {
+                          "type": "object",
+                          "required": [
+                            "sync_status",
+                            "playback"
+                          ]
+                        },
+                        "recent": {
+                          "type": "object",
+                          "required": [
+                            "unavailable",
+                            "tracks"
+                          ]
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -1264,7 +1291,20 @@
           "405": {
             "$ref": "#/components/responses/Http405"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "description": "bar returns only playback and the first recent track with the fields needed by the BUSY Bar.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bar"
+              ]
+            }
+          }
+        ]
       }
     },
     "/v1/mailbox/messages/{id}": {
