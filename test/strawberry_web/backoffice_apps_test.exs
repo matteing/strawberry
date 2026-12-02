@@ -7,8 +7,13 @@ defmodule StrawberryWeb.BackofficeAppsTest do
   @music_presets ~w(music/read_write music/write_only music/website)
 
   test "the regular user sees mailbox navigation and presets", %{conn: conn} do
+    login = conn |> get(~p"/admin/login") |> html_response(200) |> LazyHTML.from_document()
+    assert attributes(login, "a.brand", "href") == [~p"/"]
+
     {conn, _user} = sign_in(conn, :regular)
     page = conn |> get(~p"/admin") |> html_response(200) |> LazyHTML.from_document()
+
+    assert attributes(page, "a.brand", "href") == [~p"/admin"]
 
     assert attributes(page, "nav[aria-label=Backoffice] a", "href") ==
              [~p"/admin", ~p"/admin/mailbox"]

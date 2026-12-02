@@ -17,7 +17,7 @@ defmodule StrawberryWeb.Layouts do
     <div class="shell">
       <a href="#main" class="sr-only focus:not-sr-only">Skip to content</a>
       <header class="grid grid-cols-[1fr_auto] items-center header:min-h-[50px] header:grid-cols-[1fr_auto_1fr]">
-        <.signature />
+        <.signature href={~p"/admin"} />
         <nav
           aria-label="Backoffice"
           class="col-span-2 row-start-2 flex flex-wrap justify-center gap-x-4 header:col-span-1 header:col-start-2 header:row-start-1"
@@ -74,9 +74,11 @@ defmodule StrawberryWeb.Layouts do
     """
   end
 
+  attr :href, :string, required: true
+
   def signature(assigns) do
     ~H"""
-    <.link href={~p"/"} class="brand"><.icon name="ink-berry" class="size-6" />strawberry</.link>
+    <.link href={@href} class="brand"><.icon name="ink-berry" class="size-6" />strawberry</.link>
     """
   end
 

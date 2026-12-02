@@ -4,7 +4,7 @@ defmodule StrawberryWeb.SessionHTML do
   def new(assigns) do
     ~H"""
     <main class="shell max-w-sm pt-12 header:pt-24">
-      <Layouts.signature />
+      <Layouts.signature href={~p"/"} />
       <div class="my-4">
         <.header>Sign in</.header>
       </div>
