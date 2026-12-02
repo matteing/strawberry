@@ -18,7 +18,7 @@ defmodule StrawberryWeb.BackofficeAppsTest do
     assert redirected_to(get(recycle(conn), ~p"/admin/apps/music")) == ~p"/admin"
   end
 
-  test "the superuser sees both apps and labels for current and older keys", %{conn: conn} do
+  test "the superuser sees all apps and labels for current and older keys", %{conn: conn} do
     {conn, user} = sign_in(conn, :superuser)
     {:ok, {website, _}} = Accounts.create_key(user, "music", "website", "Website", "never")
     {:ok, {older, _}} = Accounts.create_key(user, "mailbox", "write_only", "Older", "never")
@@ -30,7 +30,7 @@ defmodule StrawberryWeb.BackofficeAppsTest do
              [~p"/admin", ~p"/admin/mailbox", ~p"/admin/music/connection", ~p"/admin/minecraft"]
 
     assert attributes(page, "nav[aria-label=Backoffice] use", "href") ==
-             Enum.map(~w(keys mailbox music), &("/images/strawberry-icons.svg#" <> &1))
+             Enum.map(~w(keys mailbox music minecraft), &("/images/strawberry-icons.svg#" <> &1))
 
     assert attributes(page, "#key-preset optgroup", "label") == ["Mailbox", "Music", "Minecraft"]
 

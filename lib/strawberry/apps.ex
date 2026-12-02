@@ -33,6 +33,7 @@ defmodule Strawberry.Apps do
       %{
         id: "minecraft",
         name: "Minecraft",
+        icon: "ink-minecraft",
         backoffice_path: fn -> ~p"/admin/minecraft" end,
         server_presets: ~w(reader writer),
         presets: [
