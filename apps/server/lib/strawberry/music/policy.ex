@@ -2,9 +2,9 @@ defmodule Strawberry.Music.Policy do
   @behaviour Bodyguard.Policy
   @behaviour Strawberry.Access
 
-  @public [:snapshot, :current, :recent, :artwork, :ticket]
+  @public [:snapshot, :bar_scene, :current, :recent, :artwork, :ticket]
   @impl Strawberry.Access
-  def operations, do: [:snapshot, :current, :recent, :artwork, :history, :ticket]
+  def operations, do: [:snapshot, :bar_scene, :current, :recent, :artwork, :history, :ticket]
 
   @impl Bodyguard.Policy
   def authorize(action, %{scopes: scopes}, _) when is_list(scopes) do

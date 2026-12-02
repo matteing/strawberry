@@ -1232,19 +1232,46 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "current",
-                    "recent"
-                  ],
-                  "properties": {
-                    "current": {
-                      "$ref": "#/components/schemas/MusicCurrent"
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "current",
+                        "recent"
+                      ],
+                      "properties": {
+                        "current": {
+                          "$ref": "#/components/schemas/MusicCurrent"
+                        },
+                        "recent": {
+                          "$ref": "#/components/schemas/MusicRecent"
+                        }
+                      }
                     },
-                    "recent": {
-                      "$ref": "#/components/schemas/MusicRecent"
+                    {
+                      "type": "object",
+                      "required": [
+                        "current",
+                        "recent"
+                      ],
+                      "properties": {
+                        "current": {
+                          "type": "object",
+                          "required": [
+                            "sync_status",
+                            "playback"
+                          ]
+                        },
+                        "recent": {
+                          "type": "object",
+                          "required": [
+                            "unavailable",
+                            "tracks"
+                          ]
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -1264,7 +1291,20 @@
           "405": {
             "$ref": "#/components/responses/Http405"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "description": "bar returns only playback and the first recent track with the fields needed by the BUSY Bar.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bar"
+              ]
+            }
+          }
+        ]
       }
     },
     "/v1/mailbox/messages/{id}": {
@@ -1480,6 +1520,100 @@
           "in": "path"
         }
       ]
+    },
+    "/v1/music/bar-scene": {
+      "get": {
+        "summary": "Render album artwork and spectrum for a visible music track",
+        "responses": {
+          "200": {
+            "description": "Compact 14×14 cover and 90 spectrum frames",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "const": 1
+                    },
+                    "heights": {
+                      "type": "string",
+                      "pattern": "^[A-O]{4950}$"
+                    },
+                    "cover": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{1176}$"
+                    },
+                    "gray_cover": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{1176}$"
+                    },
+                    "body": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{84}$"
+                      }
+                    },
+                    "cap": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{84}$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "heights",
+                    "cover",
+                    "gray_cover",
+                    "body",
+                    "cap"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "422": {
+            "$ref": "#/components/responses/Http422"
+          }
+        },
+        "parameters": [
+          {
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "in": "query"
+          }
+        ]
+      }
     }
   },
   "components": {

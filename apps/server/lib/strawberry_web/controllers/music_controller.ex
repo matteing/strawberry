@@ -13,9 +13,49 @@ defmodule StrawberryWeb.MusicController do
 
   plug :authorize
 
+  def snapshot(conn, %{"view" => "bar"}) do
+    snapshot = Snapshot.build(Music.account())
+    fields = ~w(id name artist artwork_url)
+    playback = snapshot.current.playback
+    current = if playback, do: %{track: Map.take(playback.track, fields)}
+    tracks = snapshot.recent.tracks |> Enum.take(1) |> Enum.map(&Map.take(&1, fields))
+
+    json(conn, %{
+      current: %{playback: current, sync_status: snapshot.current.sync_status},
+      recent: %{tracks: tracks, unavailable: snapshot.recent.unavailable}
+    })
+  end
+
   def snapshot(conn, _), do: json(conn, Snapshot.build(Music.account()))
   def current(conn, _), do: json(conn, Snapshot.build(Music.account()).current)
   def recent(conn, _), do: json(conn, Snapshot.build(Music.account()).recent)
+
+  def bar_scene(conn, %{"track_id" => id}) when is_binary(id) and byte_size(id) in 1..256 do
+    snapshot = Snapshot.build(Music.account())
+    current = snapshot.current.playback
+
+    visible =
+      if current, do: [current.track | snapshot.recent.tracks], else: snapshot.recent.tracks
+
+    case Enum.find(visible, &(&1["id"] == id)) do
+      %{"artwork_url" => url} when is_binary(url) and url != "" ->
+        case Strawberry.Music.BarScene.fetch(url) do
+          {:ok, data} ->
+            conn
+            |> put_resp_header("cache-control", "private, no-store")
+            |> put_resp_content_type("application/json")
+            |> send_resp(200, data)
+
+          :unavailable ->
+            ErrorJSON.send(conn, 503)
+        end
+
+      _ ->
+        ErrorJSON.send(conn, 404)
+    end
+  end
+
+  def bar_scene(conn, _), do: ErrorJSON.send(conn, 422)
 
   def history(conn, params) do
     case Music.history_page(params) do

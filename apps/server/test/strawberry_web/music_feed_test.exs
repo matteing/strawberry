@@ -14,7 +14,7 @@ defmodule StrawberryWeb.MusicFeedTest do
   end
 
   test "authenticate music reads, keep the website out of the private archive", ctx do
-    for path <- ~w(current recent history) do
+    for path <- ~w(current recent history bar-scene) do
       assert json_response(get(ctx.conn, "/v1/music/#{path}"), 401)
       assert json_response(get(bearer(ctx.writer), "/v1/music/#{path}"), 403)
     end
@@ -25,6 +25,14 @@ defmodule StrawberryWeb.MusicFeedTest do
     assert %{"tracks" => [], "unavailable" => true} =
              json_response(get(bearer(ctx.website), "/v1/music/recent"), 200)
 
+    assert %{
+             "recent" => %{"tracks" => [], "unavailable" => true},
+             "current" => %{"playback" => nil}
+           } =
+             json_response(get(bearer(ctx.website), "/v1/music/snapshot?view=bar"), 200)
+
+    assert json_response(get(bearer(ctx.website), "/v1/music/bar-scene"), 422)
+    assert json_response(get(bearer(ctx.website), "/v1/music/bar-scene?track_id=missing"), 404)
     assert json_response(get(bearer(ctx.website), "/v1/music/history"), 403)
     assert json_response(post(bearer(ctx.writer), "/v1/music/socket-token"), 403)
   end

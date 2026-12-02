@@ -97,6 +97,7 @@ defmodule StrawberryWeb.Router do
 
     put "/minecraft/servers/:id/state", MinecraftController, :update, metadata: %{json_body: true}
     get "/music/artwork", MusicArtworkController, :show
+    get "/music/bar-scene", MusicController, :bar_scene
     get "/music/snapshot", MusicController, :snapshot
     get "/music/current", MusicController, :current
     get "/music/recent", MusicController, :recent
