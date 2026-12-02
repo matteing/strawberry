@@ -16,10 +16,39 @@ defmodule StrawberryWeb.BackofficeAuth do
     end
   end
 
-  def on_mount(:default, _params, session, socket) do
-    case Accounts.session_user(session["session_token"]) do
-      nil -> {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/admin/login")}
-      user -> {:cont, Phoenix.Component.assign(socket, :current_user, user)}
+  def on_mount(:default, _params, %{"session_token" => token}, socket) when is_binary(token) do
+    topic = Accounts.session_socket_id(token)
+    connected? = Phoenix.LiveView.connected?(socket)
+    if connected?, do: StrawberryWeb.Endpoint.subscribe(topic)
+
+    case Accounts.active_session(token) do
+      nil ->
+        {:halt, login_redirect(socket)}
+
+      {user, expires_at} ->
+        socket = Phoenix.Component.assign(socket, :current_user, user)
+        socket = if connected?, do: watch_session(socket, topic, expires_at), else: socket
+        {:cont, socket}
     end
   end
+
+  def on_mount(:default, _params, _session, socket), do: {:halt, login_redirect(socket)}
+
+  defp watch_session(socket, topic, expires_at) do
+    remaining = max(0, DateTime.diff(expires_at, DateTime.utc_now(), :millisecond))
+    Process.send_after(self(), :backoffice_session_expired, remaining)
+
+    Phoenix.LiveView.attach_hook(socket, :backoffice_session, :handle_info, fn
+      :backoffice_session_expired, socket ->
+        {:halt, login_redirect(socket)}
+
+      %Phoenix.Socket.Broadcast{topic: ^topic, event: "disconnect"}, socket ->
+        {:halt, login_redirect(socket)}
+
+      _message, socket ->
+        {:cont, socket}
+    end)
+  end
+
+  defp login_redirect(socket), do: Phoenix.LiveView.redirect(socket, to: ~p"/admin/login")
 end

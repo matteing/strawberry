@@ -6,14 +6,17 @@ defmodule Strawberry.Music.Playback do
   def observe(account, head, started_at, finished_at, boot_id) do
     head_key = if head, do: "#{head["type"]}:#{head["id"]}"
     baseline? = account.boot_id != boot_id or not fresh?(account.last_success_at, finished_at)
-    changed? = not baseline? and head_key != account.head_key and not is_nil(head)
     state = %{head_key: head_key, boot_id: boot_id}
 
     cond do
-      changed? ->
+      # After a restart or a polling gap, history cannot tell us when the head was played.
+      baseline? or is_nil(head) ->
+        {Map.merge(state, clear()), nil}
+
+      head_key != account.head_key ->
         {Map.merge(state, estimate(finished_at, started_at, head["duration_ms"])), head}
 
-      not baseline? and not is_nil(head) and current?(account, finished_at, boot_id) ->
+      current?(account, finished_at, boot_id) ->
         {Map.merge(
            state,
            estimate(account.estimated_started_at, started_at, account.playback_duration_ms)

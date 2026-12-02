@@ -2,6 +2,7 @@ defmodule StrawberryWeb.AppChannel do
   use StrawberryWeb, :channel
 
   alias Strawberry.{Accounts, Apps, Mailbox}
+  alias Strawberry.Music.Policy
 
   @impl true
   def join(topic, _params, socket) do
@@ -30,6 +31,8 @@ defmodule StrawberryWeb.AppChannel do
       :error -> false
     end
   end
+
+  defp allowed_topic?("app:music", actor), do: Policy.allowed?(:app_channel, actor)
 
   defp allowed_topic?("app:" <> app_id, actor) do
     case Apps.fetch(app_id) do

@@ -2,60 +2,6 @@ defmodule StrawberryWeb.CoreComponents do
   @moduledoc "Shared controls, typography and surfaces for Strawberry’s backoffice."
   use Phoenix.Component
 
-  alias Phoenix.LiveView.JS
-
-  @doc """
-  Renders flash notices.
-
-  ## Examples
-
-      <.flash kind={:info} flash={@flash} />
-      <.flash
-        id="welcome-back"
-        kind={:info}
-        phx-mounted={show("#welcome-back") |> JS.remove_attribute("hidden")}
-        hidden
-      >
-        Welcome Back!
-      </.flash>
-  """
-  attr :id, :string, doc: "the optional id of flash container"
-  attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
-  attr :title, :string, default: nil
-  attr :kind, :atom, values: [:info, :error], doc: "used for styling and flash lookup"
-  attr :rest, :global, doc: "the arbitrary HTML attributes to add to the flash container"
-
-  slot :inner_block, doc: "the optional inner block that renders the flash message"
-
-  def flash(assigns) do
-    assigns = assign_new(assigns, :id, fn -> "flash-#{assigns.kind}" end)
-
-    ~H"""
-    <div
-      :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
-      id={@id}
-      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      role="alert"
-      class="fixed inset-x-4 top-4 z-50 mx-auto max-w-reading"
-      {@rest}
-    >
-      <div class={[
-        "flex items-start gap-3 rounded-control px-4 py-3 shadow-panel",
-        if(@kind == :info, do: "bg-leaf-light text-leaf", else: "bg-honey-light text-honey")
-      ]}>
-        <div>
-          <p :if={@title} class="font-semibold">{@title}</p>
-          <p>{msg}</p>
-        </div>
-        <div class="flex-1" />
-        <button type="button" class="min-h-11 self-start" aria-label="Dismiss notice">
-          Dismiss
-        </button>
-      </div>
-    </div>
-    """
-  end
-
   @doc """
   Renders a button with navigation support.
 
@@ -118,7 +64,7 @@ defmodule StrawberryWeb.CoreComponents do
 
   ```heex
   <.input field={@form[:email]} type="email" />
-  <.input name="my-input" errors={["oh no!"]} />
+  <.input name="my-input" value={nil} errors={["Enter a value"]} />
   ```
 
   ## Select type
@@ -159,11 +105,14 @@ defmodule StrawberryWeb.CoreComponents do
                 multiple pattern placeholder readonly required rows size step)
 
   def input(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
-    errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
+    errors =
+      if Phoenix.Component.used_input?(field),
+        do: Enum.map(field.errors, &translate_error/1),
+        else: []
 
     assigns
     |> assign(field: nil, id: assigns.id || field.id)
-    |> assign(:errors, Enum.map(errors, &translate_error(&1)))
+    |> assign(:errors, errors ++ assigns.errors)
     |> assign_new(:name, fn -> if assigns.multiple, do: field.name <> "[]", else: field.name end)
     |> assign_new(:value, fn -> field.value end)
     |> input()
@@ -175,7 +124,27 @@ defmodule StrawberryWeb.CoreComponents do
     """
   end
 
-  def input(%{type: "checkbox"} = assigns) do
+  def input(assigns) do
+    id = assigns.id || assigns.name
+    error_id = "#{id}-errors"
+
+    rest =
+      if assigns.errors == [] do
+        assigns.rest
+      else
+        assigns.rest
+        |> Map.update(:"aria-describedby", error_id, fn description ->
+          Enum.join(Enum.reject([description, error_id], &(&1 in [nil, ""])), " ")
+        end)
+        |> Map.put(:"aria-invalid", "true")
+      end
+
+    assigns
+    |> assign(id: id, error_id: error_id, rest: rest)
+    |> visible_input()
+  end
+
+  defp visible_input(%{type: "checkbox"} = assigns) do
     assigns =
       assign_new(assigns, :checked, fn ->
         Phoenix.HTML.Form.normalize_value("checkbox", assigns[:value])
@@ -200,15 +169,16 @@ defmodule StrawberryWeb.CoreComponents do
             checked={@checked}
             class={@class || "size-4 accent-jam"}
             {@rest}
-          />{@label}
+          />
+          {@label}
         </span>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.field_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
-  def input(%{type: "select"} = assigns) do
+  defp visible_input(%{type: "select"} = assigns) do
     ~H"""
     <div class="min-w-0">
       <label for={@id}>
@@ -224,12 +194,12 @@ defmodule StrawberryWeb.CoreComponents do
           {Phoenix.HTML.Form.options_for_select(@options, @value)}
         </select>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.field_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
-  def input(%{type: "textarea"} = assigns) do
+  defp visible_input(%{type: "textarea"} = assigns) do
     ~H"""
     <div class="min-w-0">
       <label for={@id}>
@@ -244,13 +214,12 @@ defmodule StrawberryWeb.CoreComponents do
           {@rest}
         >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.field_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
-  # All other inputs text, datetime-local, url, password, etc. are handled here...
-  def input(assigns) do
+  defp visible_input(assigns) do
     ~H"""
     <div class="min-w-0">
       <label for={@id}>
@@ -267,17 +236,21 @@ defmodule StrawberryWeb.CoreComponents do
           {@rest}
         />
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.field_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
-  # Helper used by inputs to generate form errors
-  defp error(assigns) do
+  attr :id, :string, required: true
+  attr :errors, :list, required: true
+
+  defp field_errors(assigns) do
     ~H"""
-    <p class="mt-1.5 flex gap-2 items-center text-caption text-jam">
-      {render_slot(@inner_block)}
-    </p>
+    <div :if={@errors != []} id={@id}>
+      <p :for={message <- @errors} class="mt-1.5 flex items-center gap-2 text-caption text-jam">
+        {message}
+      </p>
+    </div>
     """
   end
 
@@ -318,112 +291,9 @@ defmodule StrawberryWeb.CoreComponents do
   end
 
   @doc """
-  Renders a table with generic styling.
+  Renders a decorative symbol from Strawberry’s SVG sprite.
 
-  ## Examples
-
-      <.table id="users" rows={@users}>
-        <:col :let={user} label="id">{user.id}</:col>
-        <:col :let={user} label="username">{user.username}</:col>
-      </.table>
-  """
-  attr :id, :string, required: true
-  attr :rows, :list, required: true
-  attr :row_id, :any, default: nil, doc: "the function for generating the row id"
-  attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
-
-  attr :row_item, :any,
-    default: &Function.identity/1,
-    doc: "the function for mapping each row before calling the :col and :action slots"
-
-  slot :col, required: true do
-    attr :label, :string
-  end
-
-  slot :action, doc: "the slot for showing user actions in the last table column"
-
-  def table(assigns) do
-    assigns =
-      with %{rows: %Phoenix.LiveView.LiveStream{}} <- assigns do
-        assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
-      end
-
-    ~H"""
-    <table class="w-full text-left [&_td]:py-3 [&_th]:py-3 [&_th]:text-muted [&_tr]:border-b [&_tr]:border-seam">
-      <thead>
-        <tr>
-          <th :for={col <- @col}>{col[:label]}</th>
-          <th :if={@action != []}>
-            <span class="sr-only">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody id={@id} phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}>
-        <tr :for={row <- @rows} id={@row_id && @row_id.(row)}>
-          <td
-            :for={col <- @col}
-            phx-click={@row_click && @row_click.(row)}
-            class={@row_click && "hover:cursor-pointer"}
-          >
-            {render_slot(col, @row_item.(row))}
-          </td>
-          <td :if={@action != []} class="w-0 font-semibold">
-            <div class="flex gap-4">
-              <%= for action <- @action do %>
-                {render_slot(action, @row_item.(row))}
-              <% end %>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-    """
-  end
-
-  @doc """
-  Renders a data list.
-
-  ## Examples
-
-      <.list>
-        <:item title="Title">{@post.title}</:item>
-        <:item title="Views">{@post.views}</:item>
-      </.list>
-  """
-  slot :item, required: true do
-    attr :title, :string, required: true
-  end
-
-  def list(assigns) do
-    ~H"""
-    <ul>
-      <li :for={item <- @item} class="row">
-        <div class="min-w-0">
-          <div class="font-bold">{item.title}</div>
-          <div>{render_slot(item)}</div>
-        </div>
-      </li>
-    </ul>
-    """
-  end
-
-  @doc """
-  Renders a [Heroicon](https://heroicons.com).
-
-  Heroicons come in three styles – outline, solid, and mini.
-  By default, the outline style is used, but solid and mini may
-  be applied by using the `-solid` and `-mini` suffix.
-
-  You can customize the size and colors of the icons by setting
-  width, height, and background color classes.
-
-  Icons are extracted from the `deps/heroicons` directory and bundled within
-  your compiled app.css by the plugin in `assets/vendor/heroicons.js`.
-
-  ## Examples
-
-      <.icon name="hero-x-mark" />
-      <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
+  Pass a name such as `ink-berry` and use `class` to set its size or color.
   """
   attr :name, :string, required: true
   attr :class, :any, default: "size-4"
@@ -438,57 +308,9 @@ defmodule StrawberryWeb.CoreComponents do
     """
   end
 
-  def icon(%{name: "hero-" <> _} = assigns) do
-    ~H"""
-    <span class={[@name, @class]} />
-    """
-  end
-
-  ## JS Commands
-
-  def show(js \\ %JS{}, selector) do
-    JS.show(js,
-      to: selector,
-      time: 300,
-      transition:
-        {"transition-all ease-out duration-300",
-         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95",
-         "opacity-100 translate-y-0 sm:scale-100"}
-    )
-  end
-
-  def hide(js \\ %JS{}, selector) do
-    JS.hide(js,
-      to: selector,
-      time: 200,
-      transition:
-        {"transition-all ease-in duration-200", "opacity-100 translate-y-0 sm:scale-100",
-         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"}
-    )
-  end
-
-  @doc """
-  Translates an error message using gettext.
-  """
-  def translate_error({msg, opts}) do
-    # You can make use of gettext to translate error messages by
-    # uncommenting and adjusting the following code:
-
-    # if count = opts[:count] do
-    #   Gettext.dngettext(StrawberryWeb.Gettext, "errors", msg, msg, count, opts)
-    # else
-    #   Gettext.dgettext(StrawberryWeb.Gettext, "errors", msg, opts)
-    # end
-
+  defp translate_error({msg, opts}) do
     Enum.reduce(opts, msg, fn {key, value}, acc ->
       String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
     end)
-  end
-
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
 end

@@ -1,6 +1,8 @@
 defmodule StrawberryWeb.Router do
   use StrawberryWeb, :router
 
+  import StrawberryWeb.RequireBearer, only: [require_actor: 2]
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -51,7 +53,13 @@ defmodule StrawberryWeb.Router do
     end
   end
 
+  pipeline :api do
+    plug :require_actor
+  end
+
   scope "/v1", StrawberryWeb do
+    pipe_through :api
+
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
     get "/music/artwork", MusicArtworkController, :show

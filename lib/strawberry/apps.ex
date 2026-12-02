@@ -1,31 +1,46 @@
 defmodule Strawberry.Apps do
-  @moduledoc "The apps installed in this release and the credentials they accept."
+  @moduledoc """
+  Installed app credentials and backoffice metadata.
 
-  @apps [
-    %{
-      id: "mailbox",
-      name: "Mailbox",
-      presets: [
-        {"read_write", "Read and write", ~w(mailbox:read mailbox:write)},
-        {"write_only", "Write only", ~w(mailbox:write)}
-      ]
-    },
-    %{
-      id: "music",
-      name: "Music",
-      presets: [
-        {"read_write", "Read and write", ~w(music:read music:write)},
-        {"write_only", "Write only", ~w(music:write)},
-        {"website", "Website read only", ~w(music:public:read)}
-      ]
-    }
-  ]
+  Apps without a custom backoffice path use the generic app screen. An icon is optional.
+  """
 
-  def installed, do: @apps
-  def fetch(id), do: Enum.find(@apps, &(&1.id == id))
+  use StrawberryWeb, :verified_routes
+
+  def installed do
+    [
+      %{
+        id: "mailbox",
+        name: "Mailbox",
+        backoffice_path: fn -> ~p"/admin/mailbox" end,
+        icon: "ink-mailbox",
+        presets: [
+          {"read_write", "Read and write", ~w(mailbox:read mailbox:write)},
+          {"write_only", "Write only", ~w(mailbox:write)}
+        ]
+      },
+      %{
+        id: "music",
+        name: "Music",
+        backoffice_path: fn -> ~p"/admin/music/connection" end,
+        icon: "ink-music",
+        presets: [
+          {"read_write", "Read and write", ~w(music:read music:write)},
+          {"write_only", "Write only", ~w(music:write)},
+          {"website", "Website read only", ~w(music:public:read)}
+        ]
+      }
+    ]
+  end
+
+  def fetch(id), do: Enum.find(installed(), &(&1.id == id))
+
+  def backoffice_path(%{backoffice_path: path}), do: path.()
+  def backoffice_path(%{id: id}), do: ~p"/admin/apps/#{id}"
 
   def grantable_scopes(%{role: :superuser}) do
-    Enum.flat_map(@apps, fn app -> Enum.flat_map(app.presets, fn {_, _, scopes} -> scopes end) end)
+    installed()
+    |> Enum.flat_map(fn app -> Enum.flat_map(app.presets, fn {_, _, scopes} -> scopes end) end)
     |> Enum.uniq()
   end
 
@@ -36,8 +51,25 @@ defmodule Strawberry.Apps do
     Enum.filter(app.presets, fn {_, _, scopes} -> Enum.all?(scopes, &(&1 in allowed)) end)
   end
 
-  def readable?(app, scopes) do
-    "#{app.id}:read" in scopes or
-      (app.id == "music" and "music:public:read" in scopes)
+  def with_presets(user, apps \\ installed()) do
+    for app <- apps, presets = presets(user, app), presets != [], do: {app, presets}
   end
+
+  def grant_options(user, apps) do
+    for {app, presets} <- with_presets(user, apps) do
+      {app.name, Enum.map(presets, fn {id, label, _} -> {label, "#{app.id}/#{id}"} end)}
+    end
+  end
+
+  def access_label(scopes, apps) do
+    sorted_scopes = Enum.sort(scopes)
+
+    Enum.find_value(apps, Enum.join(scopes, ", "), fn app ->
+      Enum.find_value(app.presets, fn {_id, label, preset_scopes} ->
+        if sorted_scopes == Enum.sort(preset_scopes), do: "#{app.name} · #{label}"
+      end)
+    end)
+  end
+
+  def readable?(app, scopes), do: "#{app.id}:read" in scopes
 end

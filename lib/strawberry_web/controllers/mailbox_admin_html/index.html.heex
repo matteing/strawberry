@@ -1,4 +1,4 @@
-<Layouts.app current_user={@current_user} flash={%{}} active="mailbox">
+<Layouts.app current_user={@current_user} flash={@flash} active="mailbox">
   <.mailbox_header folder={@folder} user={@current_user} />
   <.panel aria-label={if(@folder == "sent", do: "Sent messages", else: "Inbox")}>
     <div :if={@messages == []} class="py-4">
@@ -12,10 +12,9 @@
         <div>
           <strong>{message.phrase_text}</strong>
           <p class="meta">
-            <span class={is_nil(message.read_at) && "dot"}>{if(message.read_at,
-              do: "Read",
-              else: "Unread"
-            )}</span>
+            <span class={is_nil(message.read_at) && "dot"}>
+              {if(message.read_at, do: "Read", else: "Unread")}
+            </span>
             ·
             <time datetime={DateTime.to_iso8601(message.sent_at)}>
               {Calendar.strftime(message.sent_at, "%b %d, %Y at %H:%M UTC")}

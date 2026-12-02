@@ -2,6 +2,7 @@ defmodule StrawberryWeb.AppAccessController do
   use StrawberryWeb, :controller
 
   alias Strawberry.Apps
+  alias Strawberry.Music.Policy
   alias StrawberryWeb.ErrorJSON
 
   def read(conn, params), do: check(conn, params, :read)
@@ -10,7 +11,7 @@ defmodule StrawberryWeb.AppAccessController do
 
   defp check(conn, %{"app" => app_id}, access) do
     with %{id: id} = app <- Apps.fetch(app_id),
-         true <- allowed?(app, conn.assigns.actor.scopes, access) do
+         true <- allowed?(app, conn.assigns.actor, access) do
       json(conn, %{app: id, access: access})
     else
       nil -> ErrorJSON.send(conn, 404)
@@ -18,6 +19,8 @@ defmodule StrawberryWeb.AppAccessController do
     end
   end
 
-  defp allowed?(app, scopes, :read), do: Apps.readable?(app, scopes)
-  defp allowed?(app, scopes, :write), do: "#{app.id}:write" in scopes
+  defp allowed?(%{id: "music"}, actor, :read), do: Policy.allowed?(:access_read, actor)
+  defp allowed?(%{id: "music"}, actor, :write), do: Policy.allowed?(:access_write, actor)
+  defp allowed?(app, actor, :read), do: Apps.readable?(app, actor.scopes)
+  defp allowed?(app, actor, :write), do: "#{app.id}:write" in actor.scopes
 end

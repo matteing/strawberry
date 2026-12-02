@@ -145,16 +145,40 @@ defmodule StrawberryWeb.MusicFeedTest do
                 1000
   end
 
-  test "the transport disconnects at ticket expiry even before joining a channel" do
+  test "the transport disconnects at ticket expiry even before joining a channel", ctx do
+    {:ok, actor} = Accounts.authenticate_key(ctx.website)
+
     socket = %Phoenix.Socket{
       endpoint: @endpoint,
       handler: MusicSocket,
-      assigns: %{expires: System.system_time(:millisecond) + 10}
+      assigns: %{actor: actor, expires: System.system_time(:millisecond) + 10}
     }
 
     {:ok, transport} = MusicSocket.init({%{}, socket})
     assert_receive %Phoenix.Socket.Broadcast{event: "disconnect"} = message, 500
     assert {:stop, {:shutdown, :disconnected}, _} = MusicSocket.handle_info(message, transport)
+  end
+
+  test "a public transport disconnects at the parent key deadline before ticket expiry", ctx do
+    {:ok, actor} = Accounts.authenticate_key(ctx.website)
+    %{token: ticket} = MusicSocket.ticket(actor)
+    expires_at = DateTime.utc_now(:second) |> DateTime.add(2)
+    Repo.update!(Ecto.Changeset.change(ctx.key, expires_at: expires_at))
+    assert {:ok, socket} = connect_ticket(ticket)
+
+    assert {:ok, transport} = MusicSocket.init({%{}, socket})
+    assert_receive %Phoenix.Socket.Broadcast{event: "disconnect"} = message, 2_500
+    assert {:stop, {:shutdown, :disconnected}, _} = MusicSocket.handle_info(message, transport)
+    assert :error = connect_ticket(ticket)
+  end
+
+  test "a website ticket advertises the earlier parent key deadline", ctx do
+    expires_at = DateTime.utc_now(:second) |> DateTime.add(60)
+    Repo.update!(Ecto.Changeset.change(ctx.key, expires_at: expires_at))
+
+    ticket = json_response(post(bearer(ctx.website), "/v1/music/socket-token"), 200)
+    assert ticket["expires_at"] == DateTime.to_iso8601(expires_at)
+    assert ticket["expires_in"] in 0..60
   end
 
   defp connect_ticket(token),

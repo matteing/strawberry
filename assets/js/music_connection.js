@@ -73,22 +73,46 @@ export async function prepareMusicConnection(csrfToken) {
 
   try {
     const MusicKit = await loadMusicKit()
-    const attempt = await post(panel.dataset.begin, {})
-    await MusicKit.configure({
-      developerToken: attempt.developer_token,
-      app: { name: "Strawberry", build: "0.3.0" }
-    })
-    const music = MusicKit.getInstance()
-    const connectLabel = connect.textContent
+    let attempt
+    let music
     let pendingGrant = null
+    const connectLabel = connect.textContent
+
+    async function prepareAttempt() {
+      const startedAt = performance.now()
+      const fresh = await post(panel.dataset.begin, {})
+      if (!Number.isFinite(fresh.expires_in) || fresh.expires_in <= 0) {
+        throw new ConnectionError("Strawberry did not return a usable authorization attempt.")
+      }
+      if (!pendingGrant) {
+        await MusicKit.configure({
+          developerToken: fresh.developer_token,
+          app: { name: "Strawberry", build: "0.3.0" }
+        })
+        music = MusicKit.getInstance()
+      }
+      attempt = { nonce: fresh.nonce, expiresAt: startedAt + fresh.expires_in * 1000 }
+    }
+
+    await prepareAttempt()
 
     connect.onclick = async () => {
       connect.disabled = true
       reset.disabled = true
-      status.textContent = "Waiting for Apple Music authorization…"
 
       try {
+        if (!attempt || performance.now() >= attempt.expiresAt) {
+          status.textContent = "Preparing Apple Music authorization…"
+          await prepareAttempt()
+          if (!pendingGrant) {
+            status.textContent = "Apple Music is ready. Select Connect Apple Music to continue."
+            return
+          }
+        }
+
         if (!pendingGrant) {
+          status.textContent = "Waiting for Apple Music authorization…"
+          // Call before awaiting anything on this click so MusicKit can open its popup.
           const token = await music.authorize()
           if (typeof token !== "string" || !token.trim()) {
             throw new ConnectionError("Apple Music finished without returning a user token.")
@@ -102,9 +126,14 @@ export async function prepareMusicConnection(csrfToken) {
         })
         window.location.reload()
       } catch (error) {
-        if ([403, 409, 422].includes(error.status)) pendingGrant = null
-        connect.textContent = pendingGrant ? "Retry verification" : connectLabel
+        if (error.status === 409) attempt = null
+        if ([403, 422].includes(error.status)) {
+          pendingGrant = null
+          attempt = null
+        }
         status.textContent = authorizationFailure(error)
+      } finally {
+        connect.textContent = pendingGrant ? "Retry verification" : connectLabel
         connect.disabled = false
         reset.disabled = false
       }
@@ -117,8 +146,9 @@ export async function prepareMusicConnection(csrfToken) {
       try {
         await music.unauthorize()
         pendingGrant = null
+        attempt = null
         connect.textContent = connectLabel
-        status.textContent = "Apple sign-in cleared. Select Connect Apple Music to sign in again."
+        status.textContent = "Apple sign-in cleared. Select Connect Apple Music to prepare a new sign-in."
       } catch {
         status.textContent = "Could not clear Apple sign-in. Try again."
       } finally {

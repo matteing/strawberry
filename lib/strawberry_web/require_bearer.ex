@@ -6,9 +6,20 @@ defmodule StrawberryWeb.RequireBearer do
 
   def init(options), do: options
 
-  def call(%{path_info: ["v1" | _]} = conn, _options) do
-    conn =
-      conn |> put_private(:phoenix_format, "json") |> put_resp_header("cache-control", "no-store")
+  def call(%{path_info: [segment | _]} = conn, _options) do
+    # Phoenix decodes each path segment once when matching routes.
+    if URI.decode(segment) == "v1", do: require_bearer(conn), else: conn
+  end
+
+  def call(conn, _options), do: conn
+
+  def require_actor(%{assigns: %{actor: %{key_id: _, user_id: _, scopes: _}}} = conn, _opts),
+    do: conn
+
+  def require_actor(conn, _opts), do: conn |> api_response() |> unauthorized()
+
+  defp require_bearer(conn) do
+    conn = api_response(conn)
 
     with :ok <- RateLimit.check(:api_ip, conn.remote_ip),
          {:ok, actor} <- authenticate(conn),
@@ -22,11 +33,16 @@ defmodule StrawberryWeb.RequireBearer do
         ErrorJSON.send(conn, 503)
 
       :error ->
-        conn |> put_resp_header("www-authenticate", "Bearer") |> ErrorJSON.send(401)
+        unauthorized(conn)
     end
   end
 
-  def call(conn, _options), do: conn
+  defp api_response(conn),
+    do:
+      conn |> put_private(:phoenix_format, "json") |> put_resp_header("cache-control", "no-store")
+
+  defp unauthorized(conn),
+    do: conn |> put_resp_header("www-authenticate", "Bearer") |> ErrorJSON.send(401)
 
   defp authenticate(conn) do
     case get_req_header(conn, "authorization") do

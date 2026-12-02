@@ -116,6 +116,7 @@ defmodule Strawberry.Music do
           last_error: nil
         })
 
+      # The listen belongs to the completing generation. Commit it with the successor poll.
       with :ok <- store_listen(account, listen, finished_at) do
         schedule_poll(account, changes, next_poll_at(started_at, finished_at))
       end
@@ -160,10 +161,13 @@ defmodule Strawberry.Music do
     end)
   end
 
+  # Acquire inside Repo.transact/1 so the row stays locked through the caller's writes.
   @doc false
   def lock_account,
     do: Repo.one!(from account in Account, where: account.id == @account_id, lock: "FOR UPDATE")
 
+  # Requires the account row lock and its enclosing transaction so the job and account
+  # advance to the next generation together.
   @doc false
   def schedule_poll(account, changes, due_at) do
     generation = account.generation + 1
@@ -184,6 +188,8 @@ defmodule Strawberry.Music do
     Repo.transact(fn ->
       account = lock_account()
 
+      # The Apple request runs outside this lock. A reconnect or repair can replace the
+      # pending job in the meantime, so check again before accepting any outcome.
       if account.id == id and account.generation == generation and
            account.pending_job_id == job_id and account.status in @polling_statuses do
         operation.(account)
@@ -230,6 +236,9 @@ defmodule Strawberry.Music do
   defp runnable?(job), do: job.state in @runnable_states
 
   defp boot_id, do: Application.fetch_env!(:strawberry, :music_boot_id)
+
+  # Requires the account row lock to assign the next revision and the enclosing
+  # transaction to commit any snapshot job with the account update.
   @doc false
   def update_account(account, attrs) do
     changes = Ecto.Changeset.change(account, attrs)

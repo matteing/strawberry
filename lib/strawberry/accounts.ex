@@ -35,7 +35,14 @@ defmodule Strawberry.Accounts do
     token
   end
 
-  def session_user(token) when is_binary(token) do
+  def session_user(token) do
+    case active_session(token) do
+      {user, _expires_at} -> user
+      nil -> nil
+    end
+  end
+
+  def active_session(token) when is_binary(token) do
     current_time = now()
     token_digest = digest(token)
 
@@ -44,18 +51,47 @@ defmodule Strawberry.Accounts do
         join: user in assoc(session, :user),
         where:
           session.digest == ^token_digest and session.expires_at > ^current_time and user.enabled,
-        select: user
+        select: {user, session.expires_at}
     )
   end
 
-  def session_user(_), do: nil
+  def active_session(_), do: nil
+
+  def session_socket_id(token), do: session_topic(digest(token))
 
   def delete_session(token) when is_binary(token) do
-    Repo.delete_all(from session in Session, where: session.digest == ^digest(token))
-    :ok
+    token_digest = digest(token)
+    Repo.delete_all(from session in Session, where: session.digest == ^token_digest)
+    disconnect(session_topic(token_digest))
   end
 
   def delete_session(_), do: :ok
+
+  def disable_user(%User{id: user_id}) do
+    result =
+      Repo.transact(fn ->
+        {count, _} =
+          Repo.update_all(from(user in User, where: user.id == ^user_id), set: [enabled: false])
+
+        if count == 1 do
+          {_, digests} =
+            Repo.delete_all(
+              from session in Session, where: session.user_id == ^user_id, select: session.digest
+            )
+
+          keys = Repo.all(from key in ApiKey, where: key.user_id == ^user_id, select: key.id)
+          {:ok, {digests, keys}}
+        else
+          {:error, :not_found}
+        end
+      end)
+
+    with {:ok, {digests, keys}} <- result do
+      Enum.each(digests, &disconnect(session_topic(&1)))
+      Enum.each(keys, &disconnect(socket_id(&1)))
+      :ok
+    end
+  end
 
   def list_keys(%User{id: user_id}) do
     Repo.all(
@@ -116,8 +152,7 @@ defmodule Strawberry.Accounts do
                  {:ok, key}
              end
            end) do
-      StrawberryWeb.Endpoint.broadcast(socket_id(key.id), "disconnect", %{})
-      :ok
+      disconnect(socket_id(key.id))
     else
       :error -> {:error, :not_found}
       {:error, _} = error -> error
@@ -161,8 +196,17 @@ defmodule Strawberry.Accounts do
 
   defp actor(key, user) do
     allowed = Apps.grantable_scopes(user)
-    %{user_id: user.id, key_id: key.id, scopes: Enum.filter(key.scopes, &(&1 in allowed))}
+
+    %{
+      user_id: user.id,
+      key_id: key.id,
+      scopes: Enum.filter(key.scopes, &(&1 in allowed)),
+      expires_at: key.expires_at
+    }
   end
+
+  defp session_topic(token_digest), do: "backoffice_session:" <> Base.url_encode64(token_digest)
+  defp disconnect(topic), do: StrawberryWeb.Endpoint.broadcast(topic, "disconnect", %{})
 
   defp audit_key(key, user, action) do
     Repo.insert(%KeyEvent{api_key_id: key.id, actor_id: user.id, action: action})

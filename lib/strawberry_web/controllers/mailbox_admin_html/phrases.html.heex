@@ -1,4 +1,4 @@
-<Layouts.app current_user={@current_user} flash={%{}} active="mailbox">
+<Layouts.app current_user={@current_user} flash={@flash} active="mailbox">
   <.mailbox_header folder="phrases" user={@current_user} />
   <p :if={@error} class="notice" role="alert">{@error}</p>
   <.panel title="Add a phrase">

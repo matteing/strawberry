@@ -1,7 +1,7 @@
 defmodule StrawberryWeb.MusicChannel do
   use StrawberryWeb, :channel
-  alias Strawberry.{Accounts, Apps, Music}
-  alias Strawberry.Music.Snapshot
+  alias Strawberry.{Accounts, Music}
+  alias Strawberry.Music.{Policy, Snapshot}
 
   @impl true
   def join("music:public", _, socket) do
@@ -76,7 +76,7 @@ defmodule StrawberryWeb.MusicChannel do
   defp authorized?(socket) do
     with false <- expired?(socket),
          {:ok, actor} <- Accounts.refresh_key(socket.assigns.actor.key_id) do
-      Apps.readable?(Apps.fetch("music"), actor.scopes)
+      Policy.allowed?(:subscribe, actor)
     else
       _ -> false
     end

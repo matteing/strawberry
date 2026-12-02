@@ -4,6 +4,12 @@ defmodule Strawberry.Music.PollAccount do
   alias Strawberry.Music
   alias Strawberry.Music.{AppleClient, Connection, Credentials}
 
+  # Four requests (pool checkout, connect and response) plus 1.75s
+  # of backoff fit in the nominal budget. The task also bounds slow transport
+  # phases, leaving the worker time to persist the outcome.
+  @upstream_budget 80_000
+  @recording_budget 10_000
+
   @impl Oban.Worker
   def perform(job) do
     started_at = DateTime.utc_now()
@@ -11,7 +17,7 @@ defmodule Strawberry.Music.PollAccount do
     with {:ok, account} <- Music.start_poll(job, started_at),
          {:ok, signing_key} <- Connection.signing_key(account),
          {:ok, user_token} <- Credentials.decrypt(:user_token, account.user_token),
-         {:ok, tracks} <- AppleClient.recent_tracks(signing_key, user_token) do
+         {:ok, tracks} <- fetch_recent_tracks(signing_key, user_token) do
       finish(Music.record_poll(job, tracks, started_at, DateTime.utc_now()), :ok)
     else
       {:error, :obsolete} -> :ok
@@ -20,13 +26,22 @@ defmodule Strawberry.Music.PollAccount do
   end
 
   @impl Oban.Worker
-  def timeout(_job), do: 20_000
+  def timeout(_job), do: @upstream_budget + @recording_budget
 
   @impl Oban.Worker
   def backoff(job),
     do:
       min(5 * Integer.pow(2, min(max(job.attempt - 1, 0), 3)), 30) +
         :erlang.phash2({job.id, job.attempt}, 3)
+
+  defp fetch_recent_tracks(signing_key, user_token) do
+    task = Task.async(fn -> AppleClient.recent_tracks(signing_key, user_token) end)
+
+    case Task.yield(task, @upstream_budget) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} -> result
+      nil -> {:error, :upstream_timeout}
+    end
+  end
 
   defp handle_failure(job, {:rate_limited, seconds}) do
     due_at = DateTime.add(DateTime.utc_now(), seconds, :second)

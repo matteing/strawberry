@@ -1,4 +1,4 @@
-<Layouts.app current_user={@current_user} flash={%{}} active="music">
+<Layouts.app current_user={@current_user} flash={@flash} active="music">
   <.header>Apple Music signing key</.header>
   <.link href={~p"/admin/music/connection"}>Back to connection</.link>
   <p :if={@error} class="notice" role="alert">{@error}</p>

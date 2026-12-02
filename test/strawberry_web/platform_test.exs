@@ -17,7 +17,10 @@ defmodule StrawberryWeb.PlatformTest do
           {:get, "/v1"},
           {:get, "/v1/apps/mailbox/access"},
           {:post, "/v1/apps/mailbox/access"},
-          {:delete, "/v1/unknown"}
+          {:delete, "/v1/unknown"},
+          {:get, "/%761/music/current"},
+          {:post, "/v%31/apps/mailbox/access"},
+          {:post, "http://www.example.com//%76%31//music/socket-token"}
         ] do
       response =
         conn
@@ -30,6 +33,15 @@ defmodule StrawberryWeb.PlatformTest do
     end
   end
 
+  test "the v1 router rejects requests without an actor even without the endpoint gate" do
+    response =
+      :get
+      |> Plug.Test.conn("/%761/music/current")
+      |> StrawberryWeb.Router.call(StrawberryWeb.Router.init([]))
+
+    assert json_response(response, 401)["code"] == "invalid_token"
+  end
+
   test "write-only and website scopes enforce access", %{conn: conn, user: user, admin: admin} do
     {:ok, {_, write_only}} = Accounts.create_key(user, "mailbox", "write_only", "Button", "never")
     {:ok, {_, website}} = Accounts.create_key(admin, "music", "website", "Site", "90")
@@ -40,7 +52,7 @@ defmodule StrawberryWeb.PlatformTest do
     assert json_response(post(bearer(conn, write_only), "/v1/apps/mailbox/access"), 200)["access"] ==
              "write"
 
-    assert json_response(get(bearer(conn, website), "/v1/apps/music/access"), 200)["access"] ==
+    assert json_response(get(bearer(conn, website), "/%761/apps/music/access"), 200)["access"] ==
              "read"
 
     assert json_response(post(bearer(conn, website), "/v1/apps/music/access"), 403)

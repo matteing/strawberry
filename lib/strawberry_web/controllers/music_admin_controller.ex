@@ -119,7 +119,10 @@ defmodule StrawberryWeb.MusicAdminController do
 
   defp error_status(_reason), do: 422
 
-  defp message(:stale_attempt), do: "This attempt expired or was replaced. Reload and try again."
+  defp message(:stale_attempt),
+    do:
+      "This attempt expired or was replaced. Select Retry verification to start a fresh attempt."
+
   defp message(:incorrect_password), do: "The Strawberry password is incorrect."
 
   defp message(:invalid_signing_key),

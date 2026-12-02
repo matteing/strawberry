@@ -5,7 +5,7 @@ defmodule StrawberryWeb.KeyHTML do
 
   def index(assigns) do
     ~H"""
-    <Layouts.app current_user={@current_user} flash={%{}} active="keys">
+    <Layouts.app current_user={@current_user} flash={@flash} active="keys">
       <.header>API keys</.header>
       <.panel :if={@secret} title="Your new key">
         <div class="space-y-2 py-4">
@@ -21,7 +21,7 @@ defmodule StrawberryWeb.KeyHTML do
           <li :for={key <- @keys} id={"key-#{key.id}"} class="row">
             <div>
               <strong>{key.label}</strong>
-              <p>{access_label(key.scopes, @apps)}</p>
+              <p>{Apps.access_label(key.scopes, @apps)}</p>
               <p class="meta"><code>stb_{key.prefix}…</code> · {key_status(key)}</p>
             </div>
             <details :if={is_nil(key.revoked_at)} class="max-w-full">
@@ -51,7 +51,7 @@ defmodule StrawberryWeb.KeyHTML do
             type="select"
             name="grant"
             label="App and access"
-            options={grant_options(@current_user, @apps)}
+            options={Apps.grant_options(@current_user, @apps)}
             value={nil}
             required
           />
@@ -68,21 +68,6 @@ defmodule StrawberryWeb.KeyHTML do
       </.panel>
     </Layouts.app>
     """
-  end
-
-  defp grant_options(user, apps) do
-    for app <- apps,
-        presets = Apps.presets(user, app),
-        presets != [],
-        do: {app.name, Enum.map(presets, fn {id, label, _} -> {label, "#{app.id}/#{id}"} end)}
-  end
-
-  defp access_label(scopes, apps) do
-    Enum.find_value(apps, Enum.join(scopes, ", "), fn app ->
-      Enum.find_value(app.presets, fn {_id, label, preset_scopes} ->
-        if Enum.sort(scopes) == Enum.sort(preset_scopes), do: "#{app.name} · #{label}"
-      end)
-    end)
   end
 
   defp key_status(%{revoked_at: time}) when not is_nil(time), do: "Revoked"

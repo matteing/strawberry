@@ -20,6 +20,14 @@ defmodule StrawberryWeb.DeviceSocket do
 
   def connect(_params, _socket, _info), do: :error
 
+  defoverridable init: 1
+  @impl true
+  def init({_state, %{assigns: %{actor: actor}}} = transport) do
+    {:ok, _} = initialized = super(transport)
+    StrawberryWeb.SocketLifetime.watch_key(actor.key_id)
+    initialized
+  end
+
   @impl true
   def id(socket), do: Accounts.socket_id(socket.assigns.actor.key_id)
 end

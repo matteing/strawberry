@@ -17,8 +17,8 @@ defmodule Strawberry.Music.Artwork.Playlist do
         [] ->
           :error
 
-        sorted ->
-          {_, _, standard} = Enum.find(sorted, hd(sorted), fn {w, _, _} -> w in 480..720 end)
+        [lowest | _] = sorted ->
+          {_, _, standard} = Enum.find(sorted, lowest, fn {width, _, _} -> width in 480..720 end)
           {_, _, hq} = List.last(sorted)
           {:ok, {standard, hq}}
       end
@@ -33,24 +33,30 @@ defmodule Strawberry.Music.Artwork.Playlist do
     with ["#EXTM3U" | lines] <- lines(body),
          true <- "#EXT-X-ENDLIST" in lines,
          false <- Enum.any?(lines, &String.starts_with?(&1, "#EXT-X-KEY:")),
-         [file] when is_binary(file) <-
-           lines
-           |> Enum.reject(&String.starts_with?(&1, "#"))
-           |> Enum.map(&resolve(url, &1))
-           |> Enum.uniq(),
+         [file] when is_binary(file) <- media_files(lines, url),
          true <- String.ends_with?(URI.parse(file).path || "", ".mp4"),
-         true <-
-           Enum.all?(Enum.filter(lines, &String.starts_with?(&1, "#EXT-X-MAP:")), fn map ->
-             case Regex.run(~r/\bURI="([^"]+)"/, map) do
-               [_, path] -> resolve(url, path) == file
-               _ -> false
-             end
-           end) do
+         true <- Enum.all?(lines, &initialization_uses_file?(&1, url, file)) do
       {:ok, file}
     else
       _ -> :error
     end
   end
+
+  defp media_files(lines, url) do
+    lines
+    |> Enum.reject(&String.starts_with?(&1, "#"))
+    |> Enum.map(&resolve(url, &1))
+    |> Enum.uniq()
+  end
+
+  defp initialization_uses_file?("#EXT-X-MAP:" <> attrs, url, file) do
+    case Regex.run(~r/\bURI="([^"]+)"/, attrs) do
+      [_, path] -> resolve(url, path) == file
+      _ -> false
+    end
+  end
+
+  defp initialization_uses_file?(_line, _url, _file), do: true
 
   def resolve(base, ref) do
     case URI.new(ref) do

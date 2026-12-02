@@ -90,9 +90,9 @@ defmodule Strawberry.MusicTest do
   @tag :tmp_dir
   test "the upload and reconnect routes require a superuser session", context do
     {:ok, regular} = Accounts.bootstrap_user(:regular, "music-reader", @password)
+    conn = %{context.conn | remote_ip: {127, 0, 0, 94}}
 
-    regular_conn =
-      post(context.conn, "/admin/login", %{username: regular.username, password: @password})
+    regular_conn = post(conn, "/admin/login", %{username: regular.username, password: @password})
 
     assert response(get(recycle(regular_conn), "/admin/music/connection"), 403) == "Forbidden"
 
@@ -100,7 +100,7 @@ defmodule Strawberry.MusicTest do
              "Forbidden"
 
     admin_conn =
-      post(context.conn, "/admin/login", %{username: context.admin.username, password: @password})
+      post(conn, "/admin/login", %{username: context.admin.username, password: @password})
 
     assert html_response(get(recycle(admin_conn), "/admin/music/connection"), 200) =~
              "Apple Music connection"
@@ -121,10 +121,20 @@ defmodule Strawberry.MusicTest do
 
     accept([])
 
-    assert redirected_to(post(recycle(admin_conn), "/admin/music/connection/signing-key", fields)) ==
-             "/admin/music/connection"
+    saved = post(recycle(admin_conn), "/admin/music/connection/signing-key", fields)
+    assert redirected_to(saved) == "/admin/music/connection"
 
-    page = html_response(get(recycle(admin_conn), "/admin/music/connection"), 200)
+    connection = get(recycle(saved), "/admin/music/connection")
+    page = html_response(connection, 200)
+    document = LazyHTML.from_document(page)
+    notice = LazyHTML.query(document, "#flash-info[role=status]")
+    assert Enum.count(notice) == 1
+    assert String.trim(LazyHTML.text(notice)) == "Apple verified the signing key."
+    assert length(:binary.matches(page, "Apple verified the signing key.")) == 1
+
+    reloaded = get(recycle(connection), "/admin/music/connection")
+    refute html_response(reloaded, 200) =~ "Apple verified the signing key."
+
     assert page =~ "Connect Apple Music"
     refute page =~ "Confirm your Strawberry password"
 
@@ -178,6 +188,22 @@ defmodule Strawberry.MusicTest do
     assert :ok = PollAccount.perform(pending_job())
     assert Music.account().estimated_started_at == nil
     assert length(Music.history()) == 2
+  end
+
+  test "the full Apple 401 retry sequence leaves time to record a failure", context do
+    connect_account(context)
+    job = %{pending_job() | attempt: 1}
+    nominal_retry_budget = 4 * (2_000 + 4_000 + 12_000) + 1_750
+
+    assert PollAccount.timeout(job) >= nominal_retry_budget + 10_000
+
+    Req.Test.expect(AppleClient, 4, fn conn -> Plug.Conn.send_resp(conn, 401, "") end)
+    assert {:error, :developer_token_rejected} = PollAccount.perform(job)
+
+    assert %{status: :degraded, last_error: "developer_token_rejected", pending_job_id: id} =
+             Music.account()
+
+    assert id == job.id
   end
 
   test "transient failures, rate limits, and a revoked grant leave the previous snapshot available",

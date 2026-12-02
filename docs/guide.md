@@ -83,7 +83,11 @@ The Music screen shows poll health, the estimated current track while fresh, and
 
 ## Release options
 
-Supply `DATABASE_URL` and `SECRET_KEY_BASE` securely. Set `PHX_HOST` to your hostname, `PORT` to the internal HTTP port, and `PHX_SERVER=true` on the web process. Production assumes a trusted HTTPS proxy. Rate limits are per running node and use the remote network peer for IP buckets. When deploying behind a proxy, configure trusted client IP handling for that deployment.
+Supply `DATABASE_URL` and `SECRET_KEY_BASE` securely. Set `PHX_HOST` to your hostname, `PORT` to the internal HTTP port, and `PHX_SERVER=true` on the web process. Production trusts `X-Forwarded-Proto` for HTTPS detection. The ingress must overwrite that header, and only trusted proxies should be able to reach the origin listener.
+
+Rate limits are per Strawberry node. HTTP API and login IP buckets use `conn.remote_ip`. The device and Music WebSocket handshakes use the transport peer address. The application takes no client IP from forwarded headers. If the proxy is the network peer, clients behind it share the IP bucket, including the API IP budget across REST and WebSocket handshakes.
+
+Before treating these as per-client limits, verify the deployed proxy chain and origin access controls, confirm how ingress handles client-supplied forwarding headers, and record the peer addresses Strawberry sees from two distinct clients over REST and both WebSocket paths. Any future client IP handling needs an explicit trusted proxy boundary and consistent identity for HTTP and WebSocket limits.
 
 ```sh
 MIX_ENV=prod mix assets.deploy
@@ -105,6 +109,8 @@ The checks cover formatting, compilation warnings, and integration tests against
 ## Publish listening activity
 
 Create a **Music → Website read only** key for the matteing.com server. The website keeps this bearer key in its server environment. Give an owner client a separate Music read/write key to page through the archive.
+
+Current playback, recent tracks, artwork, and browser tickets accept either `music:public:read` or `music:read`. The listening archive requires `music:read`. The public channel checks the parent key’s effective scopes when a client joins and at periodic access checks.
 
 | Endpoint | Result |
 | --- | --- |

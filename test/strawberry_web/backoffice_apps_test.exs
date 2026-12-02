@@ -1,0 +1,68 @@
+defmodule StrawberryWeb.BackofficeAppsTest do
+  use StrawberryWeb.ConnCase
+
+  alias Strawberry.{Accounts, Repo}
+
+  @mailbox_presets ~w(mailbox/read_write mailbox/write_only)
+  @music_presets ~w(music/read_write music/write_only music/website)
+
+  test "the regular user sees mailbox navigation and presets", %{conn: conn} do
+    {conn, _user} = sign_in(conn, :regular)
+    page = conn |> get(~p"/admin") |> html_response(200) |> LazyHTML.from_document()
+
+    assert attributes(page, "nav[aria-label=Backoffice] a", "href") ==
+             [~p"/admin", ~p"/admin/mailbox"]
+
+    assert attributes(page, "#key-preset option", "value") == @mailbox_presets
+
+    assert redirected_to(get(recycle(conn), ~p"/admin/apps/music")) == ~p"/admin"
+  end
+
+  test "the superuser sees both apps and labels for current and older keys", %{conn: conn} do
+    {conn, user} = sign_in(conn, :superuser)
+    {:ok, {website, _}} = Accounts.create_key(user, "music", "website", "Website", "never")
+    {:ok, {older, _}} = Accounts.create_key(user, "mailbox", "write_only", "Older", "never")
+    Repo.update!(Ecto.Changeset.change(older, scopes: ~w(retired:write retired:read)))
+
+    page = conn |> get(~p"/admin") |> html_response(200) |> LazyHTML.from_document()
+
+    assert attributes(page, "nav[aria-label=Backoffice] a", "href") ==
+             [~p"/admin", ~p"/admin/mailbox", ~p"/admin/music/connection"]
+
+    assert attributes(page, "nav[aria-label=Backoffice] use", "href") ==
+             Enum.map(~w(keys mailbox music), &("/images/strawberry-icons.svg#" <> &1))
+
+    assert attributes(page, "#key-preset optgroup", "label") == ["Mailbox", "Music"]
+    assert attributes(page, "#key-preset option", "value") == @mailbox_presets ++ @music_presets
+    assert text(page, "#key-#{website.id} p") =~ "Music · Website read only"
+    assert text(page, "#key-#{older.id} p") =~ "retired:write, retired:read"
+
+    fallback =
+      conn
+      |> recycle()
+      |> get(~p"/admin/apps/mailbox")
+      |> html_response(200)
+      |> LazyHTML.from_document()
+
+    assert text(fallback, "main") =~ "API access"
+    assert redirected_to(get(recycle(conn), ~p"/admin/apps/missing")) == ~p"/admin"
+  end
+
+  defp sign_in(conn, role) do
+    password = "local-test-password"
+    {:ok, user} = Accounts.bootstrap_user(role, "app-reviewer", password)
+
+    login = post(conn, ~p"/admin/login", %{username: "app-reviewer", password: password})
+    assert redirected_to(login) == ~p"/admin"
+    {recycle(login), user}
+  end
+
+  defp attributes(page, selector, name) do
+    page
+    |> LazyHTML.query(selector)
+    |> LazyHTML.attributes()
+    |> Enum.map(&(List.keyfind!(&1, name, 0) |> elem(1)))
+  end
+
+  defp text(page, selector), do: page |> LazyHTML.query(selector) |> LazyHTML.text()
+end

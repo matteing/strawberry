@@ -1,7 +1,7 @@
 defmodule StrawberryWeb.MusicController do
   use StrawberryWeb, :controller
-  alias Strawberry.{Apps, Music}
-  alias Strawberry.Music.Snapshot
+  alias Strawberry.Music
+  alias Strawberry.Music.{Policy, Snapshot}
   alias StrawberryWeb.{ErrorJSON, MusicSocket}
 
   def action(conn, _options) do
@@ -10,7 +10,7 @@ defmodule StrawberryWeb.MusicController do
     DBConnection.ConnectionError -> ErrorJSON.send(conn, 503)
   end
 
-  plug :require_read
+  plug :authorize
 
   def current(conn, _), do: json(conn, Snapshot.build(Music.account()).current)
   def recent(conn, _), do: json(conn, Snapshot.build(Music.account()).recent)
@@ -24,14 +24,9 @@ defmodule StrawberryWeb.MusicController do
 
   def ticket(conn, _), do: json(conn, MusicSocket.ticket(conn.assigns.actor))
 
-  defp require_read(conn, _) do
-    scopes = conn.assigns.actor.scopes
-
-    allowed =
-      if action_name(conn) == :history,
-        do: "music:read" in scopes,
-        else: Apps.readable?(Apps.fetch("music"), scopes)
-
-    if allowed, do: conn, else: ErrorJSON.send(conn, 403)
+  defp authorize(conn, _) do
+    if Policy.allowed?({:rest, action_name(conn)}, conn.assigns[:actor]),
+      do: conn,
+      else: ErrorJSON.send(conn, 403)
   end
 end

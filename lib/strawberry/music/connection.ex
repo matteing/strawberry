@@ -28,7 +28,13 @@ defmodule Strawberry.Music.Connection do
         }
 
         with {:ok, _account} <- update(account, attrs) do
-          {:ok, %{nonce: nonce, developer_token: developer_token, expires_at: expires_at}}
+          {:ok,
+           %{
+             nonce: nonce,
+             developer_token: developer_token,
+             expires_at: expires_at,
+             expires_in: @nonce_lifetime
+           }}
         end
       end
     end)

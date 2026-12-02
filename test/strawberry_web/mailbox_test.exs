@@ -173,8 +173,9 @@ defmodule StrawberryWeb.MailboxTest do
   end
 
   test "backoffice lists messages and only a superuser can manage phrases", context do
-    admin = login(context.conn, context.sender)
-    regular = login(context.conn, context.recipient)
+    conn = %{context.conn | remote_ip: {127, 0, 0, 95}}
+    admin = login(conn, context.sender)
+    regular = login(conn, context.recipient)
 
     assert html_response(get(recycle(regular), "/admin/mailbox"), 200) =~ "Inbox"
     assert html_response(get(recycle(regular), "/admin/mailbox?folder=sent"), 200) =~ "Sent"

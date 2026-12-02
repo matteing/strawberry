@@ -62,7 +62,8 @@ defmodule Strawberry.Mailbox do
          {:ok, request} <- cast_send(attrs),
          true <- sender_id != request.recipient_id do
       Repo.transact(fn ->
-        # Serialize sends from this account so concurrent retries return the first receipt.
+        # Serialize sends before checking the idempotency key so a retry sees the
+        # first committed receipt, even if the phrase has since been retired.
         Repo.one!(from user in User, where: user.id == ^sender_id, lock: "FOR NO KEY UPDATE")
         identity = [sender_id: sender_id, client_message_id: request.client_message_id]
 
@@ -110,6 +111,7 @@ defmodule Strawberry.Mailbox do
           where: message.id == ^id and message.recipient_id == ^user_id,
           lock: "FOR UPDATE"
 
+      # Serialize displays of the same message so only the first queues a receipt.
       Repo.transact(fn ->
         case Repo.one(query) do
           nil -> {:error, :not_found}
@@ -156,6 +158,8 @@ defmodule Strawberry.Mailbox do
   end
 
   defp insert_message(sender_id, request) do
+    # Hold the phrase through commit so a concurrent edit or retirement waits
+    # until the message has captured its text.
     phrase_query =
       from phrase in Phrase,
         where: phrase.id == ^request.phrase_id and is_nil(phrase.retired_at),
@@ -248,6 +252,7 @@ defmodule Strawberry.Mailbox do
 
   defp before_cursor(query, nil), do: query
 
+  # Match both sort keys so messages with the same timestamp can span pages.
   defp before_cursor(query, {timestamp, id}) do
     where(
       query,
