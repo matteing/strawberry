@@ -2,6 +2,9 @@ name: CI
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -27,3 +30,39 @@ jobs:
           name: strawberry-paper
           path: integrations/minecraft/paper/build/libs/*.jar
           if-no-files-found: error
+
+  deploy:
+    name: Deploy Strawberry to Fly
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://jam.matteing.com
+    concurrency:
+      group: strawberry-fly-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: superfly/flyctl-actions/setup-flyctl@98172f70657cb3e15db199af139be99bd3e61200
+        with:
+          version: '0.5.22'
+      - name: Deploy current main
+        id: release
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eo pipefail
+          main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$GITHUB_SHA" != "$main_sha" ]]; then
+            echo "A newer commit is on main. Skipping this release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          flyctl deploy --app matteing-strawberry --remote-only --ha=false --wait-timeout 5m
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+      - name: Verify production readiness
+        if: steps.release.outputs.deployed == 'true'
+        run: curl --fail --silent --show-error --retry 4 --retry-all-errors --max-time 10 https://jam.matteing.com/readyz
