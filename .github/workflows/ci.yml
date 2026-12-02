@@ -34,6 +34,14 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium
       - run: mise run ui:test
       - run: mise run build
+      - name: Check the JamOS release image and deep links
+        run: |
+          docker build -f apps/jamos/Dockerfile -t jamos-test .
+          docker run --rm --detach --name jamos-test -p 127.0.0.1:4189:8080 jamos-test
+          trap 'docker stop jamos-test' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:4189/mailbox/inbox > /tmp/jamos-entry.html
+          cmp /tmp/jamos-entry.html apps/jamos/dist/index.html
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:4189/assets/missing.js)" = 404
       - uses: actions/upload-artifact@v4
         with:
           name: jamos-gallery
