@@ -1,7 +1,6 @@
 {
   "name": "strawberry-workspace",
   "private": true,
-  "type": "module",
   "workspaces": [
     "packages/ui",
     "apps/jamos"
