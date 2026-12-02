@@ -22,6 +22,7 @@ defmodule Strawberry.Apps do
       %{
         id: "music",
         name: "Music",
+        status: &Strawberry.Music.Status.current/0,
         backoffice_path: fn -> ~p"/admin/music/connection" end,
         icon: "ink-music",
         presets: [

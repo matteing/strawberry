@@ -1310,6 +1310,84 @@
           }
         }
       }
+    },
+    "/status": {
+      "get": {
+        "operationId": "getServiceStatus",
+        "summary": "Read current public service notices",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Current status of participating apps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "services"
+                  ],
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "state",
+                          "notices"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "healthy",
+                              "scheduled",
+                              "disconnected",
+                              "paused",
+                              "retrying",
+                              "degraded"
+                            ]
+                          },
+                          "notices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "code",
+                                "message"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "code": {
+                                  "const": "owner_action_required"
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Status data unavailable"
+          }
+        }
+      }
     }
   },
   "components": {

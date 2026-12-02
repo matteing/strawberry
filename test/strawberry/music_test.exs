@@ -191,6 +191,20 @@ defmodule Strawberry.MusicTest do
     assert length(Music.history()) == 3
   end
 
+  test "malformed track rows and invalid JSON are diagnosed before retrying", context do
+    connect_account(context)
+    job = pending_job()
+    accept([%{"type" => "songs", "attributes" => %{"artistName" => 123}}])
+    assert {:error, {:track_schema, reason}} = PollAccount.perform(job)
+    assert reason =~ "artistName"
+    Req.Test.stub(AppleClient, fn conn -> Plug.Conn.send_resp(conn, 200, "{") end)
+    assert {:error, {:track_schema, _}} = PollAccount.perform(job)
+    assert Repo.get!(Music.DecoderCheck, "track_feed").failures == 1
+    accept([])
+    assert :ok = PollAccount.perform(job)
+    assert Repo.get!(Music.DecoderCheck, "track_feed").failures == 0
+  end
+
   test "the full Apple 401 retry sequence leaves time to record a failure", context do
     connect_account(context)
     job = %{pending_job() | attempt: 1}

@@ -3,6 +3,7 @@ defmodule Strawberry.Music do
 
   alias Strawberry.Music.{
     Account,
+    DecoderCheck,
     Listen,
     Playback,
     PollAccount,
@@ -105,6 +106,8 @@ defmodule Strawberry.Music do
 
   def record_poll(job, tracks, started_at, finished_at) do
     with_current_poll(job, fn account ->
+      DecoderCheck.record(%{track_feed: :ok}, {:poll, job.id})
+
       {playback, listen} =
         Playback.observe(account, List.first(tracks), started_at, finished_at, boot_id())
 
@@ -125,9 +128,19 @@ defmodule Strawberry.Music do
 
   def poll_failed(job, reason, next_due_at) do
     with_current_poll(job, fn account ->
+      error =
+        case reason do
+          {:track_schema, detail} ->
+            DecoderCheck.record(%{track_feed: {:error, detail}}, {:poll, job.id})
+            :invalid_response
+
+          other ->
+            other
+        end
+
       update_account(account, %{
         status: :degraded,
-        last_error: Atom.to_string(reason),
+        last_error: Atom.to_string(error),
         next_due_at: next_due_at
       })
     end)

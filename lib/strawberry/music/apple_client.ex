@@ -63,6 +63,7 @@ defmodule Strawberry.Music.AppleClient do
       retry: fn _request, result -> match?(%Req.Response{status: 401}, result) end,
       max_retries: 3,
       retry_delay: fn count -> 250 * Integer.pow(2, count) end,
+      decode_body: false,
       redirect: false,
       finch: [
         conn_opts: [transport_opts: [timeout: 4_000]],
@@ -116,19 +117,26 @@ defmodule Strawberry.Music.AppleClient do
     _ -> 30
   end
 
+  defp normalize(body) when is_binary(body) do
+    case Jason.decode(body) do
+      {:ok, %{} = payload} -> normalize(payload)
+      _ -> {:error, {:track_schema, "Expected a JSON object with a data array"}}
+    end
+  end
+
   defp normalize(%{"data" => rows}) when is_list(rows) do
     case Enum.reduce_while(Enum.take(rows, 30), [], fn row, tracks ->
            case track(row) do
              {:ok, track} -> {:cont, [track | tracks]}
-             :error -> {:halt, :invalid}
+             {:error, reason} -> {:halt, {:error, {:track_schema, reason}}}
            end
          end) do
-      :invalid -> {:error, :invalid_response}
+      {:error, _} = error -> error
       tracks -> {:ok, Enum.reverse(tracks)}
     end
   end
 
-  defp normalize(_payload), do: {:error, :invalid_response}
+  defp normalize(_payload), do: {:error, {:track_schema, "Expected a data array"}}
 
   defp track(
          %{
@@ -140,7 +148,7 @@ defmodule Strawberry.Music.AppleClient do
        when type in ["songs", "library-songs"] and is_binary(id) and is_binary(name) and
               is_binary(artist) do
     if Enum.any?([id, name, artist], &(String.trim(&1) == "")) do
-      :error
+      {:error, "Expected nonempty id, name and artistName"}
     else
       album = album_reference(row)
       info = map_or_empty(album["attributes"])
@@ -173,7 +181,8 @@ defmodule Strawberry.Music.AppleClient do
     end
   end
 
-  defp track(_row), do: :error
+  defp track(_row),
+    do: {:error, "Expected song type, string id, attributes.name and attributes.artistName"}
 
   defp nested(parent, key, field) do
     case parent[key] do

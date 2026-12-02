@@ -16,6 +16,7 @@ defmodule StrawberryWeb.Router do
     plug StrawberryWeb.BackofficeAuth
   end
 
+  get "/status", StrawberryWeb.StatusController, :show
   get "/readyz", StrawberryWeb.ReadinessController, :show
 
   scope "/", StrawberryWeb do

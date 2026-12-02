@@ -15,10 +15,17 @@ config :strawberry, Strawberry.Repo, log: false
 
 config :strawberry, :music_poll_interval_seconds, 15
 
+config :strawberry, :motion_reference_albums, ["1499378108", "1649434004"]
+
 config :strawberry, Oban,
   repo: Strawberry.Repo,
   queues: [events: 2, maintenance: 1, music_poll: 1],
-  cron: [crontab: [{"* * * * *", Strawberry.Music.RepairPolls}]],
+  cron: [
+    crontab: [
+      {"* * * * *", Strawberry.Music.RepairPolls},
+      {"0 * * * *", Strawberry.Music.CheckMotionArtwork}
+    ]
+  ],
   pruner: [max_age: 86_400]
 
 config :phoenix, :filter_parameters, [

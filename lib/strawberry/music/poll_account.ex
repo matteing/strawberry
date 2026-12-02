@@ -61,12 +61,13 @@ defmodule Strawberry.Music.PollAccount do
   end
 
   defp handle_failure(job, reason)
-       when reason in [
-              :developer_token_rejected,
-              :upstream_timeout,
-              :upstream_unavailable,
-              :invalid_response
-            ] do
+       when (is_tuple(reason) and elem(reason, 0) == :track_schema) or
+              reason in [
+                :developer_token_rejected,
+                :upstream_timeout,
+                :upstream_unavailable,
+                :invalid_response
+              ] do
     delay = if job.attempt >= job.max_attempts, do: 60, else: backoff(job)
     due_at = DateTime.add(DateTime.utc_now(), delay, :second)
     finish(Music.poll_failed(job, reason, due_at), {:error, reason})

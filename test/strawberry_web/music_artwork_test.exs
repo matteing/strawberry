@@ -109,6 +109,38 @@ defmodule StrawberryWeb.MusicArtworkTest do
              }
   end
 
+  test "repeated broken HQ manifests raise a notice even while standard video succeeds", %{
+    conn: conn
+  } do
+    Req.Test.stub(Artwork, fn req ->
+      case req.request_path do
+        "/us/album/1" ->
+          send_resp(req, 200, page(%{"motionDetailSquare" => %{video: @cdn <> "master"}}))
+
+        "/music/master" ->
+          send_resp(
+            req,
+            200,
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100,CODECS=\"avc1\",RESOLUTION=512x512\nlow\n#EXT-X-STREAM-INF:BANDWIDTH=500,CODECS=\"avc1\",RESOLUTION=1080x1080\nhigh"
+          )
+
+        "/music/low" ->
+          send_resp(req, 200, playlist("clip.mp4"))
+
+        "/music/high" ->
+          send_resp(req, 200, "#EXTM3U\nunsupported")
+      end
+    end)
+
+    for _ <- 1..3 do
+      assert %{"retryable" => true, "standard" => @cdn <> "clip.mp4"} =
+               json_response(get(conn, @path, %{albumId: "1"}), 200)
+    end
+
+    assert [%{name: "hq_media", failures: 3}] =
+             Enum.filter(Strawberry.Music.DecoderCheck.all(), & &1.notice_id)
+  end
+
   test "refuses off-site redirects without following them", %{conn: conn} do
     Req.Test.expect(Artwork, fn req ->
       req |> put_resp_header("location", "https://example.com/private") |> send_resp(302, "")

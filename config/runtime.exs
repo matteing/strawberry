@@ -4,6 +4,19 @@ config :strawberry,
        :music_website_origin,
        System.get_env("MUSIC_WEBSITE_ORIGIN", "https://matteing.com")
 
+if albums = System.get_env("MUSIC_MOTION_REFERENCE_ALBUMS") do
+  case albums |> String.split(",") |> Enum.map(&String.trim/1) do
+    [first, second] = ids when first != second ->
+      unless Enum.all?(ids, &Regex.match?(~r/^[1-9][0-9]{0,18}$/, &1)),
+        do: raise("MUSIC_MOTION_REFERENCE_ALBUMS requires two numeric catalog IDs")
+
+      config :strawberry, :motion_reference_albums, ids
+
+    _ ->
+      raise "MUSIC_MOTION_REFERENCE_ALBUMS requires two distinct catalog IDs"
+  end
+end
+
 if interval = System.get_env("MUSIC_POLL_INTERVAL_SECONDS") do
   case Integer.parse(interval) do
     {seconds, ""} when seconds in 1..30 ->

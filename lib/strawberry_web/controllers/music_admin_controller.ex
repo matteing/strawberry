@@ -77,6 +77,7 @@ defmodule StrawberryWeb.MusicAdminController do
       current_user: conn.assigns.current_user,
       account: account,
       encryption_ready: Credentials.configured?(),
+      decoder_checks: Music.DecoderCheck.all(),
       playback: Music.current_playback(account),
       recent: get_in(account.recent || %{}, ["tracks"]) || [],
       error: nil,

@@ -68,6 +68,31 @@
     </details>
   </.panel>
 
+  <.panel :if={@decoder_checks != []} title="Apple Music decoders">
+    <details :for={check <- @decoder_checks} open={check.failures > 0} class="py-2">
+      <summary class="quiet">
+        {Phoenix.Naming.humanize(check.name)} · {if check.failures > 0,
+          do: "#{check.failures} consecutive failures",
+          else: "Healthy"}
+      </summary>
+      <p :if={check.reason}>{check.reason}</p>
+      <p :if={check.notice_id}>
+        Check the Apple response against this decoder before updating it.
+      </p>
+      <dl class="meta">
+        <div :if={check.first_failed_at}>
+          <dt>First failure in this run</dt><dd>{time(check.first_failed_at)}</dd>
+        </div>
+        <div :if={check.last_failed_at}>
+          <dt>Last failure</dt><dd>{time(check.last_failed_at)}</dd>
+        </div>
+        <div>
+          <dt>Last successful check</dt><dd>{time(check.last_success_at)}</dd>
+        </div>
+      </dl>
+    </details>
+  </.panel>
+
   <.panel
     :if={@playback}
     title="Playback"

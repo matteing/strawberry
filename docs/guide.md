@@ -149,3 +149,17 @@ The production app runs one always-on shared Machine in Ashburn. Phoenix and Oba
 Deploy from the repository root with `fly deploy --ha=false`. Inspect `fly checks list` and `fly status` after deployment. Keep `DATABASE_URL`, `SECRET_KEY_BASE`, and `MUSIC_ENCRYPTION_KEYS` in Fly secrets. Keep a private backup of the encryption keyring alongside database recovery information.
 
 The website uses `MUSIC_SOURCE=strawberry`, `STRAWBERRY_URL=https://iot.matteing.com`, and a server-only `STRAWBERRY_MUSIC_KEY` with the Website read only preset. For rollback, promote the prior website deployment and coordinate polling ownership before restarting the old poller. The listening archive stays in Postgres through a website rollback.
+
+### Service status
+
+Poll `GET /status` without a token. Each participating app returns its ID, state
+and current notices. Agent clients notify once for each new notice ID. Remember
+active IDs across timeouts and 503 responses. Drop an ID only when a successful
+snapshot shows it has cleared. An empty list requires no action.
+
+Music retries temporary Apple failures quietly. The Music connection screen
+explains what needs attention. Three independent failures in the same decoder
+open a notice. An hourly Oban job also resolves known motion covers and uses a
+second album to check a suspicious result. Static albums are expected.
+
+Set `MUSIC_MOTION_REFERENCE_ALBUMS` to two distinct comma-separated Apple album IDs to replace the reference covers.

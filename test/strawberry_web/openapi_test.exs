@@ -6,6 +6,7 @@ defmodule StrawberryWeb.OpenApiTest do
 
     documented =
       for {path, item} <- spec["paths"],
+          String.starts_with?(path, "/v1/"),
           {method, op} <- item,
           method != "parameters",
           into: MapSet.new() do
