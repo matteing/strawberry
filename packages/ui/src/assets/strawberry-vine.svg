@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="182" viewBox="0 0 72 91" shape-rendering="crispEdges">
+  <defs>
+    <g id="leaf">
+      <path fill="#778369" d="M0 0h3v1h3v2h2v2h1v4H6V8H4V7H2V5H1V3H0z"/>
+      <path fill="#a7b18a" d="M1 1h2v1h3v2h1v2H5V5H3V3H1z"/>
+      <path fill="#ccd0a9" d="M2 1h1v1H2zm2 2h1v1H4zm2 2h1v1H6z"/>
+    </g>
+    <g id="sprig">
+      <use href="#leaf" x="-8" y="-8"/>
+      <use href="#leaf" transform="translate(8 -7) scale(-1 1)"/>
+      <path fill="#79866a" d="M0-13h1v1h2v3h1v4H2v3H0v-2h-2v-6h1v-2h1z"/>
+      <path fill="#afba92" d="M0-11h1v7H0z"/>
+    </g>
+    <g id="fruit">
+      <path fill="#925e68" d="M-4 0h3v1h3V0h3v1h2v2h1v5H7v3H5v2H3v2H0v-1h-2v-2h-2v-2h-1V8h-1V2h2z"/>
+      <path fill="#cd858c" d="M-4 2h9v1h2v5H5v3H3v2H0v-1h-2v-2h-2V7h-1V3h1z"/>
+      <path fill="#e8aba7" d="M-4 3h2v2h-1v3h-1z"/>
+      <path fill="#fff0ce" d="M-2 4h1v2h-1zm4 1h1v1H2zm3-2h1v2H5zM-2 8h1v1h-1zm5 0h1v2H3zm-2 3h1v1H1z"/>
+      <path fill="#79866a" d="M0-3h1v2h2v-1h2v1H4v1h2v1H2v2H1V2H0V1h-2v1h-2V1h1V0h-2v-1h3v-1h2z"/>
+    </g>
+    <g id="bloom">
+      <path fill="#b68d84" d="M-1-4h3v2h2v1h1v3H3v2H1v1h-3V3h-2V1h-1v-2h2v-2h2z"/>
+      <path fill="#fff5e6" d="M0-3h1v2h2v1h1v1H2v2H0V2h-2V1h-2V0h2v-2h2z"/>
+      <path fill="#d2a66f" d="M-1 0h2v2h-2z"/>
+    </g>
+  </defs>
+  <!-- One logical pixel occupies two pixels in the desktop rail. -->
+  <g fill="none" stroke="#828e72" stroke-width="1">
+    <path d="m2 92 2-5 4-4 5-3 8-4 7-4 5-4 4-6 3-5 5-5 6-5 6-3 5-5 3-5 1-7"/>
+    <path d="m17 78-3-5-3-3-1-7m15 12-2-5-1-6 2-7 3-4m10 13 4 1 6 2 5-1 5-2m-15-10-2-5v-7l2-4m6 10 3-7 1-8m-25 36 5 2 4 5m18-32 2-5 4-4 1-4"/>
+    <path d="M19 77h-5l-5 3H6l-2-2 1-2h2m48-28h5l4-2v-3h-2"/>
+  </g>
+  <use href="#sprig" transform="translate(11 66) rotate(-90)"/>
+  <use href="#leaf" transform="translate(17 52)"/>
+  <use href="#leaf" transform="translate(32 51) scale(-1 1)"/>
+  <use href="#bloom" x="27" y="51"/>
+  <use href="#fruit" transform="translate(36 78) scale(.8)"/>
+  <use href="#sprig" transform="translate(48 68) rotate(90)"/>
+  <use href="#bloom" x="57" y="66"/>
+  <use href="#fruit" x="42" y="40"/>
+  <use href="#leaf" x="44" y="27"/>
+  <use href="#leaf" transform="translate(59 27) scale(-1 1)"/>
+  <use href="#bloom" transform="translate(61 32) scale(.75)"/>
+</svg>
