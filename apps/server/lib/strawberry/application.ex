@@ -15,6 +15,8 @@ defmodule Strawberry.Application do
       {DNSCluster, query: Application.get_env(:strawberry, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Strawberry.PubSub},
       Strawberry.RateLimit,
+      {Task.Supervisor, name: Strawberry.Music.RenderTasks},
+      Strawberry.Music.BarScene,
       Strawberry.Minecraft.LiveState,
       {Task.Supervisor, name: Strawberry.Muni.Tasks},
       Strawberry.Muni.Feed,
