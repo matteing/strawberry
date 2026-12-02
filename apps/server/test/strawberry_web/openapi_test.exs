@@ -2,7 +2,7 @@ defmodule StrawberryWeb.OpenApiTest do
   use ExUnit.Case, async: true
 
   test "every public route documents the bearer and method error contracts" do
-    spec = File.read!("openapi.json") |> Jason.decode!()
+    spec = File.read!("../../openapi.json") |> Jason.decode!()
 
     documented =
       for {path, item} <- spec["paths"],
