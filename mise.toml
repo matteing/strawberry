@@ -10,7 +10,7 @@ run = ["mix local.hex --force", "mix local.rebar --force"]
 
 [tasks.setup]
 dir = "{{config_root}}/apps/server"
-depends = ["bootstrap"]
+depends = ["bootstrap", "ui:install"]
 run = "mix setup"
 
 [tasks.dev]
@@ -26,6 +26,21 @@ run = ["mix deps.get", "mix precommit"]
 dir = "{{config_root}}/apps/server"
 run = "node --test test/js/*.test.mjs"
 
+[tasks."ui:install"]
+run = "npm ci"
+
+[tasks."ui:gallery"]
+run = "npm run gallery"
+
+[tasks."ui:check"]
+run = "npm run ui:check"
+
+[tasks."ui:build"]
+run = "npm run ui:build"
+
+[tasks."ui:test"]
+run = "npm run ui:test"
+
 [tasks."paper:check"]
 dir = "{{config_root}}/integrations/minecraft/paper"
 run = "./gradlew check"
@@ -38,7 +53,7 @@ run = "./gradlew build"
 run = "docker build -t strawberry:local ."
 
 [tasks.check]
-depends = ["web:check", "js:check", "paper:check"]
+depends = ["web:check", "js:check", "ui:check", "paper:check"]
 
 [tasks.build]
-depends = ["web:build", "paper:build"]
+depends = ["web:build", "ui:build", "paper:build"]

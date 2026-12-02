@@ -1,0 +1,412 @@
+@font-face {
+  font-family: "Jam Plex";
+  src: url("./assets/plex-condensed.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+.jam-desktop {
+  --ink: #30232e;
+  --paper: #fff5e6;
+  --pink: #f2cfd2;
+  --jam: #a52e4b;
+  --leaf: #496747;
+  --line: 1px solid var(--ink);
+  --surface: url("./assets/paper.png");
+  --window: 6px;
+  --launcher: 5px;
+  --button: 4px;
+  --field: 3px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --system: Chicago, Krungthep, Geneva, Tahoma, sans-serif;
+  font:
+    0.8125rem/1.45 "Jam Plex",
+    Geneva,
+    Tahoma,
+    sans-serif;
+  color: var(--ink);
+  background:
+    url("./assets/desktop.png") repeat,
+    repeating-linear-gradient(0deg, transparent 0 2px, #8847550b 2px 3px),
+    radial-gradient(ellipse at 44% 35%, #f7d9d6, #e4babe);
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow-wrap: anywhere;
+}
+.jam-desktop *,
+.jam-desktop *::before,
+.jam-desktop *::after {
+  box-sizing: border-box;
+}
+.jam-desktop :where(h1, h2, h3, p) {
+  margin: 0;
+}
+.jam-desktop h2:not(.jam-title) {
+  font-size: 1rem;
+}
+.jam-desktop h3 {
+  font-size: 0.875rem;
+}
+.jam-desktop :where(button, input, select, summary) {
+  font: inherit;
+  color: inherit;
+}
+.jam-desktop :where(button, summary, select) {
+  cursor: pointer;
+}
+.jam-desktop :focus-visible {
+  outline: 2px solid var(--jam);
+  outline-offset: 2px;
+}
+.jam-top {
+  display: flex;
+  height: 25px;
+  align-items: start;
+  justify-content: space-between;
+}
+.jam-top b,
+.jam-top time {
+  display: flex;
+  align-items: center;
+  background: var(--paper) var(--surface);
+  border: var(--line);
+  border-top: 0;
+  padding: 0 9px;
+  height: 25px;
+  font: 400 0.75rem/1 var(--system);
+}
+.jam-top b {
+  border-left: 0;
+  padding-left: 0;
+  gap: 8px;
+  border-radius: 0 0 12px 0;
+}
+.jam-top .jam-icon {
+  width: 25px;
+  height: 24px;
+  background: var(--ink);
+  padding: 5px;
+}
+.jam-top time {
+  border-right: 0;
+  border-radius: 0 0 0 12px;
+  font-family: Geneva, Tahoma, sans-serif;
+}
+.jam-stage {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--s6) var(--s4);
+}
+.jam-window,
+.jam-dialog {
+  min-width: 0;
+  width: min(100%, 680px);
+  border: var(--line);
+  color: var(--ink);
+  background: var(--paper) var(--surface);
+  border-radius: var(--window);
+  box-shadow:
+    1px 1px var(--ink),
+    2px 3px #48344055;
+}
+.jam-window[data-size="compact"] {
+  width: min(100%, 394px);
+}
+.jam-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2);
+  border-bottom: var(--line);
+  border-radius: var(--window) var(--window) 0 0;
+  font: 400 0.75rem/1.2 var(--system);
+  text-align: center;
+}
+.jam-title::before,
+.jam-title::after {
+  content: "";
+  flex: 1;
+  height: 7px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--ink) 0 1px,
+    transparent 1px 3px
+  );
+}
+.jam-dialog {
+  width: min(385px, 90vw);
+  padding: 0;
+}
+.jam-dialog::backdrop {
+  background: #30232e55;
+}
+.jam-dialog .jam-actions {
+  margin-top: var(--s6);
+}
+.jam-pane,
+.jam-letter {
+  padding: var(--s6);
+}
+.jam-form {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--s4);
+  padding: var(--s4);
+}
+.jam-illustration .jam-icon {
+  width: 72px;
+  height: 72px;
+}
+.jam-form-body,
+.jam-form-fields,
+.jam-field,
+.jam-stack,
+.jam-letter {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.jam-form-body,
+.jam-stack {
+  gap: var(--s4);
+}
+.jam-form-fields,
+.jam-stack[data-spacing="controls"] {
+  gap: var(--s2);
+}
+.jam-field {
+  gap: var(--s1);
+}
+.jam-form-fields .jam-field {
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+}
+.jam-form-fields .jam-error {
+  grid-column: 2;
+}
+.jam-error {
+  color: var(--jam);
+}
+.jam-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  background: #fffbf3;
+  border: var(--line);
+  border-radius: var(--field);
+  padding: var(--s1) var(--s2);
+  box-shadow: inset 1px 1px #30232e28;
+}
+.jam-field input[aria-invalid="true"] {
+  border-color: var(--jam);
+}
+.jam-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.jam-checkbox input {
+  margin: 0;
+  accent-color: var(--jam);
+}
+.jam-button,
+.jam-tabs button,
+.jam-menu summary {
+  border: var(--line);
+  background: var(--paper);
+  border-radius: var(--button);
+  padding: var(--s1) var(--s3);
+  box-shadow:
+    inset 1px 1px #fffcf4,
+    inset -1px -1px #c6b7ae;
+}
+.jam-button[data-kind="default"] {
+  box-shadow: 0 0 0 1px var(--ink);
+  font-weight: bold;
+  min-width: 68px;
+}
+.jam-button[data-kind="destructive"] {
+  color: white;
+  background: var(--jam);
+  box-shadow:
+    inset 1px 1px #cf7c89,
+    inset -1px -1px #74223a;
+}
+.jam-button:active,
+.jam-tabs [aria-selected="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+.jam-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.jam-button[aria-busy="true"] {
+  cursor: progress;
+}
+.jam-actions,
+.jam-toolbar,
+.jam-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.jam-actions {
+  justify-content: flex-end;
+}
+.jam-tabs {
+  padding: var(--s2) var(--s3);
+  border-bottom: var(--line);
+}
+.jam-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.jam-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100% - 24px);
+  justify-content: center;
+  gap: var(--s1);
+  padding: var(--s1);
+  margin: 0 auto var(--s4);
+  border: var(--line);
+  border-radius: var(--launcher);
+  background: var(--paper) var(--surface);
+  box-shadow: 1px 1px #30232e88;
+}
+.jam-shelf button {
+  display: grid;
+  justify-items: center;
+  gap: var(--s1);
+  min-width: 54px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--button);
+  padding: var(--s1) var(--s2);
+  font-size: 0.75rem;
+}
+.jam-shelf [aria-current="true"] {
+  border: var(--line);
+  background: var(--pink);
+}
+.jam-split {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  min-height: 216px;
+}
+.jam-list {
+  border-right: var(--line);
+  min-width: 0;
+}
+.jam-list button {
+  display: grid;
+  gap: var(--s1);
+  width: 100%;
+  text-align: left;
+  background: var(--paper);
+  border: 0;
+  border-bottom: var(--line);
+  padding: var(--s2) var(--s3);
+  overflow-wrap: anywhere;
+}
+.jam-list [aria-current="true"] {
+  box-shadow: inset 3px 0 var(--jam);
+  background: var(--pink);
+}
+.jam-list button:focus-visible {
+  outline-offset: -3px;
+}
+.jam-letter {
+  gap: var(--s3);
+  background: #fff8ec;
+  border-radius: 0 0 var(--window) 0;
+}
+.jam-letter p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.jam-menu {
+  position: relative;
+}
+.jam-menu summary {
+  display: list-item;
+}
+.jam-menu > div {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+  border: var(--line);
+  min-width: max-content;
+  box-shadow: 1px 1px var(--ink);
+}
+.jam-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: var(--s1) var(--s3);
+}
+.jam-menu button:is(:focus-visible, :hover) {
+  background: var(--pink);
+}
+.jam-table-scroll {
+  overflow: auto;
+}
+.jam-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.jam-table caption {
+  text-align: left;
+  font-weight: bold;
+  margin-bottom: var(--s2);
+}
+.jam-table :is(td, th) {
+  text-align: left;
+  border-bottom: var(--line);
+  padding: var(--s2);
+}
+.jam-empty {
+  padding: var(--s3);
+}
+@media (max-width: 520px) {
+  .jam-form {
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: var(--s3);
+    gap: var(--s3);
+  }
+  .jam-illustration .jam-icon {
+    width: 48px;
+    height: 48px;
+  }
+  .jam-split {
+    grid-template-columns: 1fr;
+  }
+  .jam-list {
+    border-right: 0;
+  }
+  .jam-pane,
+  .jam-letter {
+    padding: var(--s4);
+  }
+  .jam-letter {
+    border-radius: 0 0 var(--window) var(--window);
+  }
+}
+@media (pointer: coarse) {
+  .jam-desktop :is(button, select, input:not([type="checkbox"]), summary) {
+    min-height: 36px;
+  }
+}
