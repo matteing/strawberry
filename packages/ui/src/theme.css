@@ -1,3 +1,23 @@
+@import "tailwindcss/utilities.css" source(none);
+
+@theme static {
+  --*: initial;
+  --color-ink: #30232e;
+  --color-paper: #fff5e6;
+  --color-pink: #f2cfd2;
+  --color-jam: #a52e4b;
+  --color-leaf: #496747;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --radius-window: 6px;
+  --radius-launcher: 5px;
+  --radius-button: 4px;
+  --radius-field: 3px;
+}
+
 @font-face {
   font-family: "Jam Plex";
   src: url("./assets/plex-condensed.ttf") format("truetype");
@@ -6,29 +26,15 @@
   font-display: swap;
 }
 .jam-desktop {
-  --ink: #30232e;
-  --paper: #fff5e6;
-  --pink: #f2cfd2;
-  --jam: #a52e4b;
-  --leaf: #496747;
-  --line: 1px solid var(--ink);
+  --line: 1px solid var(--color-ink);
   --surface: url("./assets/paper.png");
-  --window: 6px;
-  --launcher: 5px;
-  --button: 4px;
-  --field: 3px;
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s6: 24px;
   --system: Chicago, Krungthep, Geneva, Tahoma, sans-serif;
   font:
     0.8125rem/1.45 "Jam Plex",
     Geneva,
     Tahoma,
     sans-serif;
-  color: var(--ink);
+  color: var(--color-ink);
   background:
     url("./assets/desktop.png") repeat,
     repeating-linear-gradient(0deg, transparent 0 2px, #8847550b 2px 3px),
@@ -60,7 +66,7 @@
   cursor: pointer;
 }
 .jam-desktop :focus-visible {
-  outline: 2px solid var(--jam);
+  outline: 2px solid var(--color-jam);
   outline-offset: 2px;
 }
 .jam-top {
@@ -73,7 +79,7 @@
 .jam-top time {
   display: flex;
   align-items: center;
-  background: var(--paper) var(--surface);
+  background: var(--color-paper) var(--surface);
   border: var(--line);
   border-top: 0;
   padding: 0 9px;
@@ -89,7 +95,7 @@
 .jam-top .jam-icon {
   width: 25px;
   height: 24px;
-  background: var(--ink);
+  background: var(--color-ink);
   padding: 5px;
 }
 .jam-top time {
@@ -101,18 +107,18 @@
   min-width: 0;
   display: grid;
   place-items: center;
-  padding: var(--s6) var(--s4);
+  @apply py-6 px-4;
 }
 .jam-window,
 .jam-dialog {
   min-width: 0;
   width: min(100%, 680px);
   border: var(--line);
-  color: var(--ink);
-  background: var(--paper) var(--surface);
-  border-radius: var(--window);
+  color: var(--color-ink);
+  background: var(--color-paper) var(--surface);
+  border-radius: var(--radius-window);
   box-shadow:
-    1px 1px var(--ink),
+    1px 1px var(--color-ink),
     2px 3px #48344055;
 }
 .jam-window[data-size="compact"] {
@@ -121,10 +127,10 @@
 .jam-title {
   display: flex;
   align-items: center;
-  gap: var(--s2);
-  padding: var(--s1) var(--s2);
+  @apply gap-2;
+  @apply py-1 px-2;
   border-bottom: var(--line);
-  border-radius: var(--window) var(--window) 0 0;
+  border-radius: var(--radius-window) var(--radius-window) 0 0;
   font: 400 0.75rem/1.2 var(--system);
   text-align: center;
 }
@@ -135,7 +141,7 @@
   height: 7px;
   background: repeating-linear-gradient(
     to bottom,
-    var(--ink) 0 1px,
+    var(--color-ink) 0 1px,
     transparent 1px 3px
   );
 }
@@ -147,17 +153,17 @@
   background: #30232e55;
 }
 .jam-dialog .jam-actions {
-  margin-top: var(--s6);
+  @apply mt-6;
 }
 .jam-pane,
 .jam-letter {
-  padding: var(--s6);
+  @apply p-6;
 }
 .jam-form {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
-  gap: var(--s4);
-  padding: var(--s4);
+  @apply gap-4;
+  @apply p-4;
 }
 .jam-illustration .jam-icon {
   width: 72px;
@@ -174,14 +180,14 @@
 }
 .jam-form-body,
 .jam-stack {
-  gap: var(--s4);
+  @apply gap-4;
 }
 .jam-form-fields,
 .jam-stack[data-spacing="controls"] {
-  gap: var(--s2);
+  @apply gap-2;
 }
 .jam-field {
-  gap: var(--s1);
+  @apply gap-1;
 }
 .jam-form-fields .jam-field {
   grid-template-columns: 66px minmax(0, 1fr);
@@ -191,56 +197,56 @@
   grid-column: 2;
 }
 .jam-error {
-  color: var(--jam);
+  color: var(--color-jam);
 }
 .jam-field :is(input, select) {
   width: 100%;
   min-width: 0;
   background: #fffbf3;
   border: var(--line);
-  border-radius: var(--field);
-  padding: var(--s1) var(--s2);
+  border-radius: var(--radius-field);
+  @apply py-1 px-2;
   box-shadow: inset 1px 1px #30232e28;
 }
 .jam-field input[aria-invalid="true"] {
-  border-color: var(--jam);
+  border-color: var(--color-jam);
 }
 .jam-checkbox {
   display: flex;
   align-items: center;
-  gap: var(--s2);
+  @apply gap-2;
 }
 .jam-checkbox input {
   margin: 0;
-  accent-color: var(--jam);
+  accent-color: var(--color-jam);
 }
 .jam-button,
 .jam-tabs button,
 .jam-menu summary {
   border: var(--line);
-  background: var(--paper);
-  border-radius: var(--button);
-  padding: var(--s1) var(--s3);
+  background: var(--color-paper);
+  border-radius: var(--radius-button);
+  @apply py-1 px-3;
   box-shadow:
     inset 1px 1px #fffcf4,
     inset -1px -1px #c6b7ae;
 }
 .jam-button[data-kind="default"] {
-  box-shadow: 0 0 0 1px var(--ink);
+  box-shadow: 0 0 0 1px var(--color-ink);
   font-weight: bold;
   min-width: 68px;
 }
 .jam-button[data-kind="destructive"] {
   color: white;
-  background: var(--jam);
+  background: var(--color-jam);
   box-shadow:
     inset 1px 1px #cf7c89,
     inset -1px -1px #74223a;
 }
 .jam-button:active,
 .jam-tabs [aria-selected="true"] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--color-ink);
+  color: var(--color-paper);
   box-shadow: none;
 }
 .jam-button:disabled {
@@ -255,14 +261,14 @@
 .jam-tabs {
   display: flex;
   align-items: center;
-  gap: var(--s2);
+  @apply gap-2;
   flex-wrap: wrap;
 }
 .jam-actions {
   justify-content: flex-end;
 }
 .jam-tabs {
-  padding: var(--s2) var(--s3);
+  @apply py-2 px-3;
   border-bottom: var(--line);
 }
 .jam-icon {
@@ -275,28 +281,28 @@
   flex-wrap: wrap;
   max-width: calc(100% - 24px);
   justify-content: center;
-  gap: var(--s1);
-  padding: var(--s1);
-  margin: 0 auto var(--s4);
+  @apply gap-1;
+  @apply p-1;
+  margin: 0 auto var(--spacing-4);
   border: var(--line);
-  border-radius: var(--launcher);
-  background: var(--paper) var(--surface);
+  border-radius: var(--radius-launcher);
+  background: var(--color-paper) var(--surface);
   box-shadow: 1px 1px #30232e88;
 }
 .jam-shelf button {
   display: grid;
   justify-items: center;
-  gap: var(--s1);
+  @apply gap-1;
   min-width: 54px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--button);
-  padding: var(--s1) var(--s2);
+  border-radius: var(--radius-button);
+  @apply py-1 px-2;
   font-size: 0.75rem;
 }
 .jam-shelf [aria-current="true"] {
   border: var(--line);
-  background: var(--pink);
+  background: var(--color-pink);
 }
 .jam-split {
   display: grid;
@@ -309,26 +315,26 @@
 }
 .jam-list button {
   display: grid;
-  gap: var(--s1);
+  @apply gap-1;
   width: 100%;
   text-align: left;
-  background: var(--paper);
+  background: var(--color-paper);
   border: 0;
   border-bottom: var(--line);
-  padding: var(--s2) var(--s3);
+  @apply py-2 px-3;
   overflow-wrap: anywhere;
 }
 .jam-list [aria-current="true"] {
-  box-shadow: inset 3px 0 var(--jam);
-  background: var(--pink);
+  box-shadow: inset 3px 0 var(--color-jam);
+  background: var(--color-pink);
 }
 .jam-list button:focus-visible {
   outline-offset: -3px;
 }
 .jam-letter {
-  gap: var(--s3);
+  @apply gap-3;
   background: #fff8ec;
-  border-radius: 0 0 var(--window) 0;
+  border-radius: 0 0 var(--radius-window) 0;
 }
 .jam-letter p {
   font-size: 0.9375rem;
@@ -345,10 +351,10 @@
   top: 100%;
   left: 0;
   z-index: 1;
-  background: var(--paper);
+  background: var(--color-paper);
   border: var(--line);
   min-width: max-content;
-  box-shadow: 1px 1px var(--ink);
+  box-shadow: 1px 1px var(--color-ink);
 }
 .jam-menu button {
   display: block;
@@ -356,10 +362,10 @@
   text-align: left;
   border: 0;
   background: transparent;
-  padding: var(--s1) var(--s3);
+  @apply py-1 px-3;
 }
 .jam-menu button:is(:focus-visible, :hover) {
-  background: var(--pink);
+  background: var(--color-pink);
 }
 .jam-table-scroll {
   overflow: auto;
@@ -371,21 +377,21 @@
 .jam-table caption {
   text-align: left;
   font-weight: bold;
-  margin-bottom: var(--s2);
+  @apply mb-2;
 }
 .jam-table :is(td, th) {
   text-align: left;
   border-bottom: var(--line);
-  padding: var(--s2);
+  @apply p-2;
 }
 .jam-empty {
-  padding: var(--s3);
+  @apply p-3;
 }
 @media (max-width: 520px) {
   .jam-form {
     grid-template-columns: 48px minmax(0, 1fr);
-    padding: var(--s3);
-    gap: var(--s3);
+    @apply p-3;
+    @apply gap-3;
   }
   .jam-illustration .jam-icon {
     width: 48px;
@@ -399,10 +405,10 @@
   }
   .jam-pane,
   .jam-letter {
-    padding: var(--s4);
+    @apply p-4;
   }
   .jam-letter {
-    border-radius: 0 0 var(--window) var(--window);
+    border-radius: 0 0 var(--radius-window) var(--radius-window);
   }
 }
 @media (pointer: coarse) {
