@@ -1,0 +1,80 @@
+package com.matteing.strawberry;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+final class Publisher implements AutoCloseable {
+    private final ArrayBlockingQueue<Snapshot> pending = new ArrayBlockingQueue<>(1);
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final URI uri;
+    private final String key;
+    private final Consumer<String> warn;
+    private final Thread worker;
+
+    Publisher(URI uri, String key, Consumer<String> warn) {
+        this.uri = uri;
+        this.key = key;
+        this.warn = warn;
+        worker = Thread.ofPlatform().daemon().name("strawberry-publisher").start(this::publish);
+    }
+
+    // Paper calls this from its single game thread.
+    void offer(Snapshot snapshot) {
+        pending.poll();
+        pending.offer(snapshot);
+    }
+
+    private void publish() {
+        int delay = 1;
+        try {
+            while (!Thread.currentThread().isInterrupted()) {
+                var snapshot = pending.take();
+                var request = HttpRequest.newBuilder(uri)
+                    .timeout(Duration.ofSeconds(5))
+                    .header("Authorization", "Bearer " + key)
+                    .header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString(snapshot.json())).build();
+                long wait = delay;
+                try {
+                    var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+                    int status = response.statusCode();
+                    if (status == 204) {
+                        delay = 1;
+                        continue;
+                    }
+                    if (status == 401 || status == 403 || status == 404 || status == 422) {
+                        warn.accept("Publisher stopped (HTTP " + status + "). Check the server ID, writer key and API version, then restart the plugin.");
+                        return;
+                    }
+                    if (status == 429) {
+                        String value = response.headers().firstValue("Retry-After").orElse("");
+                        if (value.matches("[0-9]{1,8}")) {
+                            wait = Math.max(wait, Long.parseLong(value));
+                        }
+                    }
+                } catch (IOException unavailable) {
+                    // The next attempt will use the freshest queued sample.
+                }
+                if (delay == 1) warn.accept("Strawberry is unavailable. Retrying in the background.");
+                TimeUnit.SECONDS.sleep(wait);
+                delay = Math.min(delay * 2, 60);
+            }
+        } catch (InterruptedException stopping) {
+            Thread.currentThread().interrupt();
+        } finally {
+            client.shutdownNow();
+        }
+    }
+
+    @Override public void close() {
+        worker.interrupt();
+        pending.clear();
+    }
+}

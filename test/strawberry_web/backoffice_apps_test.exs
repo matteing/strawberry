@@ -27,7 +27,7 @@ defmodule StrawberryWeb.BackofficeAppsTest do
     page = conn |> get(~p"/admin") |> html_response(200) |> LazyHTML.from_document()
 
     assert attributes(page, "nav[aria-label=Backoffice] a", "href") ==
-             [~p"/admin", ~p"/admin/mailbox", ~p"/admin/music/connection"]
+             [~p"/admin", ~p"/admin/mailbox", ~p"/admin/music/connection", ~p"/admin/minecraft"]
 
     assert attributes(page, "nav[aria-label=Backoffice] use", "href") ==
              Enum.map(~w(keys mailbox music), &("/images/strawberry-icons.svg#" <> &1))

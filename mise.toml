@@ -1,0 +1,39 @@
+[tools]
+erlang = "28.1"
+elixir = "1.18.4-otp-28"
+node = "24.19.0"
+java = "temurin-21"
+
+[tasks.bootstrap]
+run = ["mix local.hex --force", "mix local.rebar --force"]
+
+[tasks.setup]
+depends = ["bootstrap"]
+run = "mix setup"
+
+[tasks.dev]
+run = "mix phx.server"
+
+[tasks."web:check"]
+env.MIX_ENV = "test"
+run = ["mix deps.get", "mix precommit"]
+
+[tasks."js:check"]
+run = "node --test test/js/*.test.mjs"
+
+[tasks."paper:check"]
+dir = "{{config_root}}/integrations/minecraft/paper"
+run = "./gradlew check"
+
+[tasks."paper:build"]
+dir = "{{config_root}}/integrations/minecraft/paper"
+run = "./gradlew build"
+
+[tasks."web:build"]
+run = "docker build -t strawberry:local ."
+
+[tasks.check]
+depends = ["web:check", "js:check", "paper:check"]
+
+[tasks.build]
+depends = ["web:build", "paper:build"]

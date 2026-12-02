@@ -6,6 +6,7 @@ defmodule Strawberry.Accounts.ApiKey do
   @foreign_key_type :binary_id
   schema "api_keys" do
     belongs_to :user, Strawberry.Accounts.User
+    field :minecraft_server_id, :binary_id
     field :label, :string
     field :prefix, :string
     field :digest, :binary, redact: true

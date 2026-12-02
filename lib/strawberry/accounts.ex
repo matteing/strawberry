@@ -101,7 +101,20 @@ defmodule Strawberry.Accounts do
     )
   end
 
-  def create_key(%User{id: user_id}, app_id, preset, label, lifetime) do
+  def create_key(_user, "minecraft", _preset, _label, _lifetime), do: {:error, :forbidden}
+
+  def create_key(user, app_id, preset, label, lifetime),
+    do: issue_key(user, app_id, preset, label, lifetime, nil)
+
+  def create_server_key(user, %Strawberry.Minecraft.Server{} = server, preset, label, lifetime) do
+    if server.owner_id == user.id do
+      issue_key(user, "minecraft", preset, label, lifetime, server.id)
+    else
+      {:error, :forbidden}
+    end
+  end
+
+  defp issue_key(%User{id: user_id}, app_id, preset, label, lifetime, server_id) do
     with %User{} = user <- Repo.get_by(User, id: user_id, enabled: true),
          %{presets: _} = app <- Apps.fetch(app_id),
          {_, _, scopes} <- List.keyfind(Apps.presets(user, app), preset, 0),
@@ -110,6 +123,7 @@ defmodule Strawberry.Accounts do
       token = "stb_#{prefix}.#{random_token(32)}"
 
       key = %ApiKey{
+        minecraft_server_id: server_id,
         user_id: user.id,
         prefix: prefix,
         digest: digest(token),
@@ -129,35 +143,33 @@ defmodule Strawberry.Accounts do
     end
   end
 
-  def revoke_key(%User{id: user_id} = user, id) do
-    with {:ok, id} <- Ecto.UUID.cast(id),
-         {:ok, key} <-
-           Repo.transact(fn ->
-             query =
-               from key in ApiKey,
-                 where: key.id == ^id and key.user_id == ^user_id,
-                 lock: "FOR UPDATE"
-
-             case Repo.one(query) do
-               nil ->
-                 {:error, :not_found}
-
-               %ApiKey{revoked_at: nil} = key ->
-                 with {:ok, key} <- Repo.update(Ecto.Changeset.change(key, revoked_at: now())),
-                      {:ok, _event} <- audit_key(key, user, :revoked) do
-                   {:ok, key}
-                 end
-
-               key ->
-                 {:ok, key}
-             end
-           end) do
-      disconnect(socket_id(key.id))
-    else
-      :error -> {:error, :not_found}
-      {:error, _} = error -> error
+  def revoke_key(%User{} = user, id) do
+    with {:ok, key} <- Repo.transact(fn -> mark_revoked(user, id) end) do
+      disconnect_key(key.id)
     end
   end
+
+  # The caller owns the transaction and sends the disconnect after commit.
+  def mark_revoked(%User{id: user_id} = user, id) do
+    with {:ok, uuid} <- Ecto.UUID.cast(id),
+         %ApiKey{} = key <-
+           Repo.one(
+             from k in ApiKey, where: k.id == ^uuid and k.user_id == ^user_id, lock: "FOR UPDATE"
+           ) do
+      if key.revoked_at do
+        {:ok, key}
+      else
+        with {:ok, revoked} <- Repo.update(Ecto.Changeset.change(key, revoked_at: now())),
+             {:ok, _event} <- audit_key(revoked, user, :revoked) do
+          {:ok, revoked}
+        end
+      end
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def disconnect_key(id), do: disconnect(socket_id(id))
 
   def authenticate_key(<<"stb_", prefix::binary-size(12), ".", secret::binary-size(43)>> = token) do
     with {:ok, _} <- Base.url_decode64(prefix, padding: false),
@@ -200,6 +212,7 @@ defmodule Strawberry.Accounts do
     %{
       user_id: user.id,
       key_id: key.id,
+      minecraft_server_id: key.minecraft_server_id,
       scopes: Enum.filter(key.scopes, &(&1 in allowed)),
       expires_at: key.expires_at
     }

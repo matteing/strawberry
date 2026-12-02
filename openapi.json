@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Strawberry REST API",
-    "version": "0.4.0",
-    "description": "Scoped REST endpoints for Strawberry, Mailbox, and Music."
+    "version": "0.5.0",
+    "description": "Scoped REST endpoints for Strawberry, Mailbox, Music, and Minecraft."
   },
   "servers": [
     {
@@ -29,7 +29,8 @@
             "type": "string",
             "enum": [
               "mailbox",
-              "music"
+              "music",
+              "minecraft"
             ]
           }
         }
@@ -1148,6 +1149,158 @@
           }
         }
       }
+    },
+    "/v1/minecraft/servers/{id}/state": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readMinecraftState",
+        "summary": "Read current server state",
+        "description": "Requires minecraft:read bound to this server.",
+        "responses": {
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinecraftState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "publishMinecraftState",
+        "summary": "Publish a server snapshot",
+        "description": "Requires minecraft:write bound to this server.",
+        "responses": {
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Snapshot accepted"
+          },
+          "422": {
+            "description": "Invalid snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinecraftSnapshot"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1588,6 +1741,84 @@
           },
           "topic": {
             "const": "music:public"
+          }
+        }
+      },
+      "MinecraftSnapshot": {
+        "type": "object",
+        "required": [
+          "online",
+          "capacity",
+          "world_time",
+          "interval_ticks",
+          "version",
+          "tps"
+        ],
+        "properties": {
+          "online": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "world_time": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23999
+          },
+          "interval_ticks": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 1200
+          },
+          "version": {
+            "const": 1
+          },
+          "tps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20
+          }
+        }
+      },
+      "MinecraftState": {
+        "type": "object",
+        "required": [
+          "status",
+          "revision",
+          "received_at",
+          "snapshot"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "waiting",
+              "live",
+              "stale"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "received_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MinecraftSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

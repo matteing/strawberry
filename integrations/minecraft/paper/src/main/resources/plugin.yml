@@ -1,0 +1,4 @@
+name: Strawberry
+version: ${version}
+main: com.matteing.strawberry.StrawberryPlugin
+api-version: '1.21.11'

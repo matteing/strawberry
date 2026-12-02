@@ -70,10 +70,10 @@ defmodule StrawberryWeb.KeyHTML do
     """
   end
 
-  defp key_status(%{revoked_at: time}) when not is_nil(time), do: "Revoked"
-  defp key_status(%{expires_at: nil}), do: "No expiry"
+  def key_status(%{revoked_at: time}) when not is_nil(time), do: "Revoked"
+  def key_status(%{expires_at: nil}), do: "No expiry"
 
-  defp key_status(%{expires_at: time}) do
+  def key_status(%{expires_at: time}) do
     if DateTime.compare(time, DateTime.utc_now()) == :gt,
       do: "Expires #{Calendar.strftime(time, "%b %d, %Y")} (UTC)",
       else: "Expired"

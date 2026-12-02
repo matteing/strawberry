@@ -48,3 +48,7 @@ npm-debug.log
 # Local signing keys and OS metadata
 *.p8
 .DS_Store
+
+# Native integration builds
+/integrations/**/.gradle/
+/integrations/**/build/

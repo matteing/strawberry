@@ -8,8 +8,8 @@ liveSocket.connect()
 
 prepareMusicConnection(csrfToken)
 
-const copyKey = document.querySelector("[data-copy-key]")
-copyKey?.addEventListener("click", async () => {
+document.addEventListener("click", async event => {
+  if (!event.target.closest?.("[data-copy-key]")) return
   const status = document.querySelector("[data-copy-status]")
   try {
     await navigator.clipboard.writeText(document.querySelector("#new-api-key").textContent.trim())

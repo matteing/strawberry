@@ -49,6 +49,8 @@ defmodule StrawberryWeb.Router do
     post "/music/connection/signing-key", MusicAdminController, :replace_signing_key
 
     live_session :backoffice, on_mount: StrawberryWeb.BackofficeAuth do
+      live "/minecraft", MinecraftLive, :index
+      live "/minecraft/servers/:id", MinecraftLive, :show
       live "/apps/:app", AppLive
     end
   end
@@ -62,6 +64,8 @@ defmodule StrawberryWeb.Router do
 
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
+    get "/minecraft/servers/:id/state", MinecraftController, :show
+    put "/minecraft/servers/:id/state", MinecraftController, :update
     get "/music/artwork", MusicArtworkController, :show
     get "/music/current", MusicController, :current
     get "/music/recent", MusicController, :recent

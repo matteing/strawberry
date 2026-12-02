@@ -15,6 +15,7 @@ defmodule Strawberry.Application do
       {DNSCluster, query: Application.get_env(:strawberry, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Strawberry.PubSub},
       Strawberry.RateLimit,
+      Strawberry.Minecraft.LiveState,
       {Oban, Application.fetch_env!(:strawberry, Oban)},
       StrawberryWeb.Endpoint
     ]
