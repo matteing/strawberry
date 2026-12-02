@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Strawberry REST API",
-    "version": "0.6.0",
-    "description": "Scoped REST endpoints for Strawberry, Mailbox, Music, and Minecraft."
+    "version": "0.7.0",
+    "description": "Scoped REST endpoints for Strawberry, Mailbox, Music, Minecraft, and Muni."
   },
   "servers": [
     {
@@ -30,7 +30,8 @@
             "enum": [
               "mailbox",
               "music",
-              "minecraft"
+              "minecraft",
+              "muni"
             ]
           }
         }
@@ -1080,7 +1081,8 @@
             "enum": [
               "mailbox",
               "music",
-              "minecraft"
+              "minecraft",
+              "muni"
             ]
           }
         }
@@ -1388,6 +1390,96 @@
           }
         }
       }
+    },
+    "/v1/muni/commutes": {
+      "get": {
+        "operationId": "listMuniCommutes",
+        "summary": "List commutes granted to this key",
+        "description": "Requires muni:read.",
+        "responses": {
+          "200": {
+            "description": "List commutes granted to this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "commutes"
+                  ],
+                  "properties": {
+                    "commutes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MuniCommute"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/v1/muni/commutes/{id}/arrivals": {
+      "get": {
+        "operationId": "getMuniArrivals",
+        "summary": "Read the latest arrivals for a granted commute",
+        "description": "Requires muni:read.",
+        "responses": {
+          "200": {
+            "description": "Read the latest arrivals for a granted commute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuniArrivals"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "in": "path"
+        }
+      ]
     }
   },
   "components": {
@@ -1991,6 +2083,133 @@
           },
           "snapshot": {
             "$ref": "#/components/schemas/MinecraftSnapshot"
+          }
+        }
+      },
+      "MuniCommute": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "MuniArrivals": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "revision",
+          "legs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "position",
+                "route",
+                "stop",
+                "direction",
+                "status",
+                "last_success_at",
+                "arrivals"
+              ],
+              "properties": {
+                "position": {
+                  "type": "integer"
+                },
+                "route": {
+                  "type": "string"
+                },
+                "stop": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "live",
+                    "waiting",
+                    "stale"
+                  ]
+                },
+                "last_success_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "arrivals": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "predicted_at"
+                    ],
+                    "properties": {
+                      "predicted_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "transfer": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "status"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": "unknown"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "departure_at"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": "feasible"
+                        },
+                        "departure_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }

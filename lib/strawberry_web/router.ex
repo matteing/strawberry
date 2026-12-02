@@ -60,6 +60,20 @@ defmodule StrawberryWeb.Router do
     plug StrawberryWeb.BackofficeAuth, :superuser
   end
 
+  scope "/admin", StrawberryWeb do
+    pipe_through [:browser, :backoffice, :superuser]
+
+    live_session :muni_backoffice, on_mount: [{StrawberryWeb.BackofficeAuth, :superuser}] do
+      live "/muni", MuniLive, :index
+    end
+
+    post "/muni/places", MuniAdminController, :place
+    post "/muni/commutes", MuniAdminController, :commute
+    post "/muni/places/:id/delete", MuniAdminController, :delete_place
+    post "/muni/commutes/:id/delete", MuniAdminController, :delete_commute
+    post "/muni/commutes/:id/grants/:key/delete", MuniAdminController, :remove_grant
+  end
+
   scope "/admin" do
     pipe_through [:browser, :backoffice, :superuser]
     import Oban.Web.Router
@@ -76,6 +90,8 @@ defmodule StrawberryWeb.Router do
     get "/apps/:app/capabilities", AppAccessController, :capabilities
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
+    get "/muni/commutes", MuniController, :index
+    get "/muni/commutes/:id/arrivals", MuniController, :arrivals
     get "/minecraft/servers", MinecraftController, :index
     get "/minecraft/servers/:id/state", MinecraftController, :show
 

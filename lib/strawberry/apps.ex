@@ -51,6 +51,16 @@ defmodule Strawberry.Apps do
           {"reader", "Server reader", ~w(minecraft:read)},
           {"writer", "Server publisher", ~w(minecraft:write)}
         ]
+      },
+      %{
+        id: "muni",
+        name: "Muni",
+        policy: Strawberry.Muni.Policy,
+        scopes: ~w(muni:read),
+        roles: [:superuser],
+        backoffice_path: fn -> ~p"/admin/muni" end,
+        icon: "ink-muni",
+        presets: []
       }
     ]
   end

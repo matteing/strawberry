@@ -142,6 +142,7 @@ defmodule Strawberry.Accounts do
         }
 
         with {:ok, key} <- Repo.insert(ApiKey.changeset(key, label)),
+             :ok <- Strawberry.Muni.grant(key, owner, Map.get(attrs, :commute_ids, [])),
              {:ok, _event} <- audit_key(key, owner, :created) do
           {:ok, {key, token}}
         end

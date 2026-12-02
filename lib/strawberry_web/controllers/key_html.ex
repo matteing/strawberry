@@ -67,6 +67,14 @@ defmodule StrawberryWeb.KeyHTML do
             value=""
             options={[{"No server", ""} | Enum.map(@servers, &{&1.name, &1.id})]}
           />
+          <fieldset :if={@commutes != []}>
+            <legend>Commutes for Muni read access</legend>
+            <label :for={c <- @commutes} class="block"><input
+              type="checkbox"
+              name="commute_ids[]"
+              value={c.id}
+            /> {c.label}</label>
+          </fieldset>
           <.input
             id="key-lifetime"
             type="select"

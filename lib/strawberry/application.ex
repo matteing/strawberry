@@ -16,6 +16,8 @@ defmodule Strawberry.Application do
       {Phoenix.PubSub, name: Strawberry.PubSub},
       Strawberry.RateLimit,
       Strawberry.Minecraft.LiveState,
+      {Task.Supervisor, name: Strawberry.Muni.Tasks},
+      Strawberry.Muni.Feed,
       {Oban, Application.fetch_env!(:strawberry, Oban)},
       StrawberryWeb.Endpoint
     ]

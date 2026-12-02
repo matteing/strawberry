@@ -36,6 +36,7 @@ defmodule StrawberryWeb.KeyController do
       scopes: scopes,
       label: params["label"],
       lifetime: params["lifetime"],
+      commute_ids: Map.get(params, "commute_ids", []),
       server_id: params["server_id"]
     })
   end
@@ -64,6 +65,7 @@ defmodule StrawberryWeb.KeyController do
         [
           current_user: user,
           keys: Accounts.list_keys(user),
+          commutes: if(user.role == :superuser, do: Strawberry.Muni.commutes(user), else: []),
           servers: if(user.role == :superuser, do: Minecraft.servers(user), else: []),
           apps: Apps.installed(),
           secret: nil,

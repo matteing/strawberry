@@ -42,3 +42,5 @@ config :strawberry, :music_encryption_keys, %{1 => :binary.copy(<<83>>, 32)}
 config :strawberry, :music_http_options, plug: {Req.Test, Strawberry.Music.AppleClient}
 
 config :strawberry, :artwork_http_options, plug: {Req.Test, Strawberry.Music.Artwork}
+
+config :strawberry, :muni_poll, false

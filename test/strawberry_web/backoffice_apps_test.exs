@@ -37,19 +37,21 @@ defmodule StrawberryWeb.BackofficeAppsTest do
                ~p"/admin/mailbox",
                ~p"/admin/music/connection",
                ~p"/admin/minecraft",
+               ~p"/admin/muni",
                ~p"/admin/tasks"
              ]
 
     assert attributes(page, "nav[aria-label=Backoffice] use", "href") ==
              Enum.map(
-               ~w(keys mailbox music minecraft tasks),
+               ~w(keys mailbox music minecraft muni tasks),
                &("/images/strawberry-icons.svg#" <> &1)
              )
 
     assert attributes(page, "#key-scopes input", "type") |> Enum.uniq() == ["checkbox"]
 
     assert attributes(page, "#key-scopes input", "value") ==
-             @mailbox_scopes ++ @music_scopes ++ ~w(minecraft:list minecraft:read minecraft:write)
+             @mailbox_scopes ++
+               @music_scopes ++ ~w(minecraft:list minecraft:read minecraft:write muni:read)
 
     assert text(page, "#key-#{website.id} p") =~ "Music · Website read only"
     assert text(page, "#key-#{older.id} p") =~ "retired:write, retired:read"

@@ -134,6 +134,7 @@ defmodule Strawberry.Minecraft do
   defp replace_writer(user, server, old, lifetime) do
     Accounts.create_key(user, %{
       scopes: old.scopes,
+      commute_ids: Strawberry.Muni.grant_ids(old.id),
       label: old.label,
       lifetime: lifetime,
       server_id: server.id

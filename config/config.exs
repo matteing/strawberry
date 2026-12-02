@@ -29,6 +29,10 @@ config :strawberry, Oban,
   pruner: [max_age: 86_400]
 
 config :phoenix, :filter_parameters, [
+  "place",
+  "latitude",
+  "longitude",
+  "street_address",
   "password",
   "token",
   "secret",

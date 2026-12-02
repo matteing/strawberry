@@ -171,3 +171,25 @@ open a notice. An hourly Oban job also resolves known motion covers and uses a
 second album to check a suspicious result. Static albums are expected.
 
 Set `MUSIC_MOTION_REFERENCE_ALBUMS` to two distinct comma-separated Apple album IDs to replace the reference covers.
+
+## Muni commutes
+
+Set `SFMTA_API_KEY` on the server for the SFMTA UmoIQ prediction service.
+Open **Muni** in the backoffice to save private places, then choose a public
+boarding platform and train destination for each leg in travel order. The pin
+map and nearest-platform suggestions use the bundled SFMTA Metro stop catalog.
+Private coordinates and addresses stay on Strawberry. Only the commute label
+and public transit information are shared with a device.
+
+Select `muni:read` and the desired commutes when creating a key. The directory
+at `GET /v1/muni/commutes` lists its grants. Fetch a board at
+`GET /v1/muni/commutes/:id/arrivals` or join `muni:commute:<id>` on the
+authenticated device socket. The join reply and each `arrivals` event carry
+the full board. Accept a new revision baseline on each join. Each leg starts
+waiting and becomes stale 45 seconds after its last successful refresh.
+
+For a transfer estimate, enter the first leg’s alighting platform code and
+walking time. A feasible connection requires fresh predictions for the same
+trip at both platforms and a subsequent predicted departure on the next leg.
+A missing match leaves the estimate unknown. Remove individual commute grants
+in Muni or revoke the whole device key in API keys.
