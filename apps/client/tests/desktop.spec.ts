@@ -87,6 +87,8 @@ test("sign-in restores a bookmarked message and logout removes private content",
 }) => {
   await strawberry(page, null);
   await page.goto("/mailbox/inbox/berry");
+  const launcher = page.getByRole("navigation", { name: "Applications" });
+  await expect(launcher).toHaveCount(0);
   await page.getByLabel("User name").fill("Ada");
   await page.getByLabel("Password").fill("sample");
   await page.getByRole("button", { name: "Log on", exact: true }).click();
@@ -95,8 +97,9 @@ test("sign-in restores a bookmarked message and logout removes private content",
   await expect(detail.getByText("Read", { exact: true })).toBeVisible();
   await page.reload();
   await expect(detail.getByRole("heading")).toHaveText("Berries for Ada");
-  await page.getByRole("button", { name: "Log off" }).click();
+  await launcher.getByRole("button", { name: "Log off" }).click();
   await expect(page.getByLabel("User name")).toBeVisible();
+  await expect(launcher).toHaveCount(0);
   await page.goBack();
   await expect(page.getByLabel("User name")).toBeVisible();
   await expect(detail).toHaveCount(0);

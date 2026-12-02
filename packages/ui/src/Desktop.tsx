@@ -38,19 +38,21 @@ export function Desktop<T extends string>({
         {clock === undefined ? <DesktopClock /> : <time>{clock}</time>}
       </header>
       <main className="jam-stage">{children}</main>
-      <nav className="jam-shelf" aria-label="Applications">
-        {apps.map((app) => (
-          <button
-            type="button"
-            key={app.id}
-            aria-current={current === app.id ? true : undefined}
-            onClick={() => onLaunch(app.id)}
-          >
-            <Icon name={app.icon} />
-            {app.label}
-          </button>
-        ))}
-      </nav>
+      {apps.length > 0 && (
+        <nav className="jam-shelf" aria-label="Applications">
+          {apps.map((app) => (
+            <button
+              type="button"
+              key={app.id}
+              aria-current={current === app.id ? true : undefined}
+              onClick={() => onLaunch(app.id)}
+            >
+              <Icon name={app.icon} />
+              {app.label}
+            </button>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }
