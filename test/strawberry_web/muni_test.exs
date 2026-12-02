@@ -92,6 +92,44 @@ defmodule StrawberryWeb.MuniTest do
     assert [%{role: "home"}] = Muni.places(user)
   end
 
+  test "the open backoffice receives live arrivals and marks old or empty predictions" do
+    user = owner("live-commuter")
+    {:ok, []} = Muni.set_location(user, "home", Map.put(@private, "mode", "pin"))
+
+    {:ok, [outbound, _]} =
+      Muni.set_location(user, "work", %{
+        "mode" => "pin",
+        "latitude" => 37.7763,
+        "longitude" => -122.3941
+      })
+
+    session = init_test_session(build_conn(), %{session_token: Accounts.create_session(user)})
+    {:ok, view, html} = Phoenix.LiveViewTest.live(session, "/admin/muni")
+    assert html =~ "Waiting for the first update"
+    [leg] = outbound.legs
+    code = leg["code"]
+    now = DateTime.utc_now(:second)
+
+    values =
+      for minutes <- [3, 6, 12],
+          do:
+            {leg["route"], String.downcase(leg["direction"]), DateTime.add(now, minutes, :minute),
+             nil, false}
+
+    original = :sys.get_state(Feed).stops
+    on_exit(fn -> :sys.replace_state(Feed, &%{&1 | stops: original}) end)
+
+    sample = fn timestamp, rows ->
+      :sys.replace_state(Feed, fn state -> put_in(state.stops[code], {timestamp, rows}) end)
+      Phoenix.PubSub.broadcast(Strawberry.PubSub, Muni.topic(outbound.id), :refresh)
+      Phoenix.LiveViewTest.render(view)
+    end
+
+    assert sample.(now, values) =~ "Live · 3 min and 6 min"
+    assert sample.(DateTime.add(now, -65), values) =~ "Feed delayed · last updated 1 min ago"
+    assert sample.(now, []) =~ "Live · no upcoming arrivals"
+  end
+
   test "owner locations, atomic grants and private device payloads" do
     a = owner("operator")
     b = owner("another")

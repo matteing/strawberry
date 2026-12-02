@@ -1,21 +1,79 @@
 defmodule StrawberryWeb.MuniLive do
   use StrawberryWeb, :live_view
   alias Strawberry.Muni
-  alias Strawberry.Muni.{Catalog, Place}
+  alias Strawberry.Muni.{Catalog, Feed, Place}
 
   @impl true
-  def mount(_, _, socket), do: {:ok, socket |> assign(errors: %{}, versions: %{}) |> load()}
+  def mount(_, _, socket) do
+    if connected?(socket), do: schedule_tick()
+    {:ok, socket |> assign(errors: %{}, versions: %{}, plans: []) |> load()}
+  end
+
+  @impl true
+  def handle_info(:tick, socket) do
+    schedule_tick()
+    handle_info(:refresh, socket)
+  end
+
+  def handle_info(:refresh, socket) do
+    {:noreply, show_boards(socket, Muni.commutes(socket.assigns.current_user))}
+  end
+
+  defp schedule_tick, do: Process.send_after(self(), :tick, 15_000)
 
   defp load(socket) do
     user = socket.assigns.current_user
 
     locations = Map.new(Muni.places(user), &{&1.role, &1})
 
-    assign(socket,
-      locations: locations,
-      plans: Enum.sort_by(Muni.boards_for_locations(user, locations), &(&1.label != "To work")),
-      grants: Muni.grants(user)
-    )
+    socket
+    |> assign(locations: locations, grants: Muni.grants(user))
+    |> show_boards(Muni.boards_for_locations(user, locations))
+  end
+
+  defp show_boards(socket, plans) do
+    if connected?(socket) do
+      previous = Enum.map(socket.assigns.plans, & &1.id)
+      current = Enum.map(plans, & &1.id)
+
+      for id <- previous -- current,
+          do: Phoenix.PubSub.unsubscribe(Strawberry.PubSub, Muni.topic(id))
+
+      for id <- current -- previous,
+          do: Phoenix.PubSub.subscribe(Strawberry.PubSub, Muni.topic(id))
+    end
+
+    now = DateTime.utc_now(:second)
+
+    boards =
+      for plan <- plans, into: %{} do
+        board = Feed.snapshot(plan)
+        {plan.id, Enum.map(board.legs, &arrival_text(&1, now))}
+      end
+
+    assign(socket, plans: Enum.sort_by(plans, &(&1.label != "To work")), arrival_lines: boards)
+  end
+
+  defp arrival_text(%{status: "waiting"}, _now), do: "Waiting for the first update"
+
+  defp arrival_text(%{status: "stale", last_success_at: last}, now) do
+    seconds = max(DateTime.diff(now, last), 0)
+    age = if seconds < 60, do: "under a minute ago", else: "#{div(seconds, 60)} min ago"
+    "Feed delayed · last updated " <> age
+  end
+
+  defp arrival_text(%{arrivals: []}, _now), do: "Live · no upcoming arrivals"
+
+  defp arrival_text(%{arrivals: arrivals}, now) do
+    times =
+      arrivals
+      |> Enum.take(2)
+      |> Enum.map_join(" and ", fn %{predicted_at: time} ->
+        seconds = DateTime.diff(time, now)
+        if seconds < 60, do: "due now", else: "#{ceil(seconds / 60)} min"
+      end)
+
+    "Live · " <> times
   end
 
   @impl true
@@ -89,6 +147,7 @@ defmodule StrawberryWeb.MuniLive do
                 leg["route"],
                 leg["alight"]
               )["stop"]}
+              <p class="meta">{Enum.at(@arrival_lines[plan.id], index)}</p>
             </li>
           </ol>
         </section>
