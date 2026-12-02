@@ -53,6 +53,7 @@ defmodule StrawberryWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+  plug StrawberryWeb.BrowserOrigin
   plug StrawberryWeb.RequireBearer
   plug StrawberryWeb.RequireJSON
 

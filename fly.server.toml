@@ -1,0 +1,35 @@
+app = "matteing-strawberry"
+primary_region = "iad"
+
+[build]
+  dockerfile = "apps/server/Dockerfile"
+
+[deploy]
+  release_command = """/app/bin/strawberry eval 'Strawberry.Release.migrate()'"""
+
+[env]
+  PHX_HOST = "jam.matteing.com"
+  PORT = "8080"
+  MUSIC_WEBSITE_ORIGIN = "https://matteing.com"
+  POOL_SIZE = "5"
+  ECTO_IPV6 = "true"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/readyz"
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "20s"
+    [http_service.checks.headers]
+      X-Forwarded-Proto = "https"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

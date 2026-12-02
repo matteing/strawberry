@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!packages/
+!packages/ui/
+!packages/ui/**
+!apps/
+!apps/client/
+!apps/client/**
+**/node_modules
+**/dist
+apps/client/gallery
+apps/client/tests

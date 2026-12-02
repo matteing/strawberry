@@ -3,21 +3,35 @@
   "private": true,
   "workspaces": [
     "packages/ui",
-    "apps/jamos"
+    "apps/client"
   ],
   "scripts": {
-    "gallery": "npm run dev -w @strawberry/jamos",
-    "ui:check": "tsc --noEmit && node --test scripts/ui-boundaries.test.mjs",
-    "ui:build": "npm run build -w @strawberry/jamos",
-    "ui:test": "playwright test"
+    "gallery": "npm run dev:gallery -w @strawberry/client",
+    "ui:check": "npm run ui:format:check && npm run ui:lint && npm run ui:typecheck && node --test scripts/ui-boundaries.test.mjs",
+    "ui:build": "npm run build:gallery -w @strawberry/client",
+    "ui:test": "playwright test",
+    "ui:lint": "eslint packages/ui/src apps/client --max-warnings=0",
+    "ui:typecheck": "tsc --noEmit",
+    "ui:prettier": "prettier \"apps/client/{src,gallery,tests}/**/*.{ts,tsx,css,html}\" \"packages/ui/src/**/*.{ts,tsx,css}\" apps/client/index.html apps/client/vite.config.ts playwright.config.ts eslint.config.mjs",
+    "ui:format": "npm run ui:lint -- --fix && npm run ui:prettier -- --write",
+    "ui:format:check": "npm run ui:prettier -- --check",
+    "client:dev": "npm run dev -w @strawberry/client",
+    "client:build": "npm run build -w @strawberry/client"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "prettier": "^3.10.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "3.10.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^7.3.8"
   }
 }

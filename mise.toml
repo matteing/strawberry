@@ -13,16 +13,19 @@ dir = "{{config_root}}/apps/server"
 depends = ["bootstrap", "ui:install"]
 run = "mix setup"
 
-[tasks.dev]
+[tasks."server:dev"]
+alias = "dev"
 dir = "{{config_root}}/apps/server"
 run = "mix phx.server"
 
-[tasks."web:check"]
+[tasks."server:check"]
+alias = "web:check"
 dir = "{{config_root}}/apps/server"
 env.MIX_ENV = "test"
 run = ["mix deps.get", "mix precommit"]
 
-[tasks."js:check"]
+[tasks."server:js:check"]
+alias = "js:check"
 dir = "{{config_root}}/apps/server"
 run = "node --test test/js/*.test.mjs"
 
@@ -49,11 +52,23 @@ run = "./gradlew check"
 dir = "{{config_root}}/integrations/minecraft/paper"
 run = "./gradlew build"
 
-[tasks."web:build"]
-run = "docker build -t strawberry:local ."
+[tasks."server:build"]
+alias = "web:build"
+run = "docker build --file apps/server/Dockerfile --tag strawberry:local ."
+
+[tasks."client:image"]
+run = "docker build --file apps/client/Dockerfile --tag strawberry-client:local ."
 
 [tasks.check]
-depends = ["web:check", "js:check", "ui:check", "paper:check"]
+depends = ["server:check", "server:js:check", "ui:check", "paper:check"]
 
 [tasks.build]
-depends = ["web:build", "ui:build", "paper:build"]
+depends = ["server:build", "ui:build", "client:build", "paper:build"]
+
+[tasks."client:dev"]
+alias = "jamos:dev"
+run = "npm run client:dev"
+
+[tasks."client:build"]
+alias = "jamos:build"
+run = "npm run client:build"

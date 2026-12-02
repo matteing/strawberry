@@ -4,7 +4,7 @@ JamOS is Strawberry’s compact desktop for accounts, devices, and messages. Ope
 
 ## Develop the kit live
 
-From the repository root, run `mise run ui:install` once and `mise run ui:gallery`. Open the local URL printed by Vite. Edit a component under `packages/ui/src/` or its shared theme while its specimen is open. React Fast Refresh preserves compatible component state, including the selected Mailbox message. Run `mise run ui:build` to write the static gallery to `apps/jamos/gallery/dist/`.
+From the repository root, run `mise run ui:install` once and `mise run ui:gallery`. Open the local URL printed by Vite. Edit a component under `packages/ui/src/` or its shared theme while its specimen is open. React Fast Refresh preserves compatible component state, including the selected Mailbox message. Run `mise run ui:build` to write the static gallery to `apps/client/gallery/dist/`.
 
 ## A window has one job
 
@@ -78,3 +78,19 @@ Components expose named choices. The public signatures omit style objects, class
 3. In UI Kit → Controls, switch among Ready, Pending, Disabled, and Validation error. Use Examples to try a long device name.
 4. In API Keys, open Revoke key, cancel with Escape, then confirm. Check initial focus, focus return, and the empty state.
 5. Run `mise run ui:check`, `mise run ui:build`, and `mise run ui:test`. Install the test browser once with `npx playwright install chromium`. CI uploads the built gallery with the release artifacts.
+
+### Editing the React implementation
+
+The gallery keeps one specimen per file. The connected desktop reads navigation
+from the URL. Its session module owns authentication and expiry. Mailbox lists
+and message details load independently, with an SWR cache scoped to the signed-in
+window. The displayed inbox detail owns the read receipt.
+
+Define palette, spacing, and corner tokens in the kit’s Tailwind theme. Apply
+them inside semantic component styles. Screens consume named kit controls and
+variants. Direct styling in a screen is an ESLint error. The gallery and desktop
+both run the same Tailwind Vite plugin and preserve the native control styles.
+
+Run `npm run ui:check` for type-aware ESLint, strict TypeScript, and the kit
+boundary test. Run `npm run ui:test` for keyboard navigation, small-screen
+layout, session navigation, and read-receipt behavior.

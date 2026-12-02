@@ -1,15 +1,12 @@
-export {
-  ActionRow,
-  Button,
-  Checkbox,
-  EmptyState,
-  Field,
-  Select,
-  Stack,
-  Table,
-  Toolbar,
-} from "./controls";
-export type { Choice } from "./controls";
-export { ListDetail, Menu, Tabs } from "./navigation";
-export { Desktop, Dialog, FormPanel, Icon, Pane, WindowFrame } from "./windows";
-export type { IconName } from "./windows";
+export { Button } from "./Button";
+export { Checkbox, Field, Select, type Choice } from "./Fields";
+export { ActionRow, EmptyState, Stack, Toolbar } from "./Layout";
+export { Table } from "./Table";
+export { ListDetail } from "./ListDetail";
+export { Menu } from "./Menu";
+export { Tabs } from "./Tabs";
+export { Desktop } from "./Desktop";
+export { Dialog } from "./Dialog";
+export { FormPanel } from "./FormPanel";
+export { Icon, type IconName } from "./Icon";
+export { Pane, WindowFrame } from "./WindowFrame";

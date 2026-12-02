@@ -73,3 +73,5 @@ config :phoenix_live_view,
   debug_attributes: true,
   # Enable helpful, but potentially expensive runtime checks
   enable_expensive_runtime_checks: true
+
+config :strawberry, :jamos_origin, "http://localhost:5174"
