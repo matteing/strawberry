@@ -14,3 +14,14 @@ The plugin reports every 20 ticks by default (range 20–1200). It sends occupan
 Send the reader key as an Authorization bearer to `GET /v1/minecraft/servers/{id}/state`. To stream, use the existing authenticated device socket at `/socket` and join `minecraft:server:{id}`. The join reply contains the current envelope. Subsequent events are `snapshot` and `stale`. Each envelope has status, revision, received_at and snapshot. A fresh connection establishes a new revision baseline.
 
 The plugin authenticates with its writer key and puts the versioned JSON snapshot to the same URL. Successful writes return 204. See the root OpenAPI spec and the shared snapshot fixture under `integrations/minecraft/fixtures/`.
+
+## Discovering servers
+
+In the backoffice, open **API keys → Create a key** and choose **Minecraft · Server directory**. Set the player-facing hostname or IP (and optional port) on each Minecraft server’s detail screen. Clear the field to remove its join address.
+
+```sh
+curl -fsS -H "Authorization: Bearer $DIRECTORY_KEY" \
+  https://iot.matteing.com/v1/minecraft/servers
+```
+
+The response contains a `servers` array ordered by name. Each entry includes the UUID, name, join address, plain-text MOTD, status, and online and maximum player counts. Waiting servers have null snapshot fields. Stale servers retain the last report. Plugin 1.1.0 supplies the MOTD. Older publishers continue to work with a null MOTD. The directory key can list the owner’s servers. Use a server-specific reader key for detailed state and channel subscriptions.

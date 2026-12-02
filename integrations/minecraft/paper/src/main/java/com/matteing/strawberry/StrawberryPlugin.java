@@ -2,6 +2,7 @@ package com.matteing.strawberry;
 
 import java.net.URI;
 import java.util.UUID;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -27,9 +28,11 @@ public final class StrawberryPlugin extends JavaPlugin {
             sampler = getServer().getScheduler().runTaskTimer(this, () -> {
                 var server = getServer();
                 if (server.getWorlds().isEmpty()) return;
+                String motd = PlainTextComponentSerializer.plainText().serialize(server.motd());
+                int end = motd.offsetByCodePoints(0, Math.min(1024, motd.codePointCount(0, motd.length())));
                 publisher.offer(new Snapshot(1, server.getOnlinePlayers().size(), server.getMaxPlayers(),
                     Math.clamp(server.getTPS()[0], 0.0, 20.0),
-                    server.getWorlds().getFirst().getTime(), ticks));
+                    server.getWorlds().getFirst().getTime(), ticks, motd.substring(0, end)));
             }, 1L, ticks);
         } catch (IllegalArgumentException invalid) {
             getLogger().warning("Check endpoint, server-id, writer-key and interval-ticks in config.yml.");

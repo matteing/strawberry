@@ -5,7 +5,7 @@ import com.google.gson.annotations.SerializedName;
 
 record Snapshot(int version, int online, int capacity, double tps,
                 @SerializedName("world_time") long worldTime,
-                @SerializedName("interval_ticks") int intervalTicks) {
+                @SerializedName("interval_ticks") int intervalTicks, String motd) {
     private static final Gson JSON = new Gson();
 
     String json() {

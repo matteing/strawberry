@@ -3,6 +3,13 @@ defmodule StrawberryWeb.MinecraftController do
   alias Strawberry.Minecraft
   alias StrawberryWeb.ErrorJSON
 
+  def index(conn, _) do
+    case Minecraft.directory(conn.assigns.actor) do
+      {:ok, servers} -> json(conn, %{servers: servers})
+      {:error, status} -> ErrorJSON.send(conn, status)
+    end
+  end
+
   def show(conn, %{"id" => id}) do
     case Minecraft.authorize(conn.assigns.actor, id, :read) do
       {:ok, id} -> json(conn, Minecraft.LiveState.read(id))

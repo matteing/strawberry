@@ -64,6 +64,7 @@ defmodule StrawberryWeb.Router do
 
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
+    get "/minecraft/servers", MinecraftController, :index
     get "/minecraft/servers/:id/state", MinecraftController, :show
     put "/minecraft/servers/:id/state", MinecraftController, :update
     get "/music/artwork", MusicArtworkController, :show

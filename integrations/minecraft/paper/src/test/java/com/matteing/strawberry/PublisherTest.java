@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PublisherTest {
     private static Snapshot sample(int players) {
-        return new Snapshot(1, players, 20, 19.9, 6000, 20);
+        return new Snapshot(1, players, 20, 19.9, 6000, 20, "Bring a bed.");
     }
 
     @Test void matchesSharedApiFixture() throws Exception {

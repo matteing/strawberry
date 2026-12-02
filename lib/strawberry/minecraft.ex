@@ -11,8 +11,41 @@ defmodule Strawberry.Minecraft do
           where: u.id == ^user.id and u.enabled and u.role == :superuser
       )
 
-  def servers(user),
-    do: Repo.all(from s in Server, where: s.owner_id == ^user.id, order_by: s.name)
+  def servers(user), do: owned_servers(user.id)
+
+  defp owned_servers(owner_id),
+    do: Repo.all(from s in Server, where: s.owner_id == ^owner_id, order_by: [s.name, s.id])
+
+  def directory(actor) do
+    if "minecraft:list" in actor.scopes and is_nil(actor.minecraft_server_id) do
+      {:ok, Enum.map(owned_servers(actor.user_id), &directory_entry/1)}
+    else
+      {:error, 403}
+    end
+  end
+
+  defp directory_entry(server) do
+    state = LiveState.read(server.id)
+    snapshot = state.snapshot || %{}
+
+    %{
+      id: server.id,
+      name: server.name,
+      join_address: server.join_address,
+      motd: snapshot["motd"],
+      status: state.status,
+      online: snapshot["online"],
+      capacity: snapshot["capacity"]
+    }
+  end
+
+  def update_address(user, id, address) do
+    with true <- operator?(user), {:ok, server} <- fetch(user, id) do
+      server |> Server.address_changeset(address) |> Repo.update()
+    else
+      _ -> {:error, :forbidden}
+    end
+  end
 
   def fetch(user, id) do
     with {:ok, uuid} <- Ecto.UUID.cast(id),
@@ -131,12 +164,16 @@ defmodule Strawberry.Minecraft do
       when is_integer(n) and n >= 0 and is_integer(cap) and cap >= 0 and
              is_number(tps) and tps >= 0 and tps <= 20 and is_integer(time) and time in 0..23999 and
              is_integer(interval) and interval in 20..1200 do
-    LiveState.publish(
-      id,
-      Map.take(data, ~w(version online capacity tps world_time interval_ticks))
-    )
+    motd = Map.get(data, "motd")
 
-    :ok
+    if is_nil(motd) or (is_binary(motd) and byte_size(motd) <= 4096) do
+      LiveState.publish(
+        id,
+        Map.take(data, ~w(version online capacity tps world_time interval_ticks motd))
+      )
+    else
+      {:error, 422}
+    end
   end
 
   def publish(_, _), do: {:error, 422}

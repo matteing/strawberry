@@ -1301,6 +1301,82 @@
           }
         }
       }
+    },
+    "/v1/minecraft/servers": {
+      "get": {
+        "operationId": "listMinecraftServers",
+        "summary": "Discover Minecraft servers owned by the directory key owner",
+        "description": "Requires minecraft:list. Waiting servers have null snapshot fields. Stale servers retain the last received sample.",
+        "responses": {
+          "200": {
+            "description": "Server directory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "servers"
+                  ],
+                  "properties": {
+                    "servers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MinecraftDirectoryEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1780,6 +1856,13 @@
             "type": "number",
             "minimum": 0,
             "maximum": 20
+          },
+          "motd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain-text Paper MOTD, up to 4096 UTF-8 bytes."
           }
         }
       },
@@ -1818,6 +1901,59 @@
               {
                 "type": "null"
               }
+            ]
+          }
+        }
+      },
+      "MinecraftDirectoryEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "join_address",
+          "motd",
+          "status",
+          "online",
+          "capacity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "join_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "motd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain-text Paper MOTD, up to 4096 UTF-8 bytes."
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "live",
+              "stale"
+            ]
+          },
+          "online": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capacity": {
+            "type": [
+              "integer",
+              "null"
             ]
           }
         }

@@ -101,13 +101,14 @@ defmodule Strawberry.Accounts do
     )
   end
 
-  def create_key(_user, "minecraft", _preset, _label, _lifetime), do: {:error, :forbidden}
+  def create_key(_user, "minecraft", preset, _label, _lifetime) when preset != "directory",
+    do: {:error, :forbidden}
 
   def create_key(user, app_id, preset, label, lifetime),
     do: issue_key(user, app_id, preset, label, lifetime, nil)
 
   def create_server_key(user, %Strawberry.Minecraft.Server{} = server, preset, label, lifetime) do
-    if server.owner_id == user.id do
+    if server.owner_id == user.id and preset in Apps.fetch("minecraft").server_presets do
       issue_key(user, "minecraft", preset, label, lifetime, server.id)
     else
       {:error, :forbidden}

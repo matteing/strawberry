@@ -83,6 +83,52 @@ defmodule StrawberryWeb.MinecraftTest do
              live(signed_in(other), "/admin/minecraft/servers/#{ctx.server.id}")
   end
 
+  test "directory keys list only owned servers and never grant state access", ctx do
+    path = "/v1/minecraft/servers"
+    {:ok, other} = Accounts.bootstrap_user(:superuser, "other-directory", "local-test-password")
+    {:ok, {_, token}} = Accounts.create_key(ctx.user, "minecraft", "directory", "Picker", "30")
+    {:ok, {_, other_token}} = Accounts.create_key(other, "minecraft", "directory", "Picker", "30")
+    assert %{"servers" => []} = json_response(get(api(other_token), path), 200)
+    assert response(get(build_conn(), path), 401)
+    for bound <- [ctx.writer, ctx.reader], do: assert(response(get(api(bound), path), 403))
+    assert response(get(api(token), path <> "/#{ctx.server.id}/state"), 403)
+    assert response(put(api(token), path <> "/#{ctx.server.id}/state", @fixture), 403)
+
+    assert %{
+             "servers" => [
+               %{"status" => "waiting", "online" => nil, "motd" => nil, "join_address" => nil}
+             ]
+           } =
+             json_response(get(api(token), path), 200)
+
+    assert {:error, _} = Minecraft.update_address(other, ctx.server.id, "other.example")
+
+    for invalid <- ["https://play.example", "foo:65536", "foo:abc", "user@foo", "foo/bar"] do
+      assert {:error, _} = Minecraft.update_address(ctx.user, ctx.server.id, invalid)
+    end
+
+    {:ok, detail, _} = live(signed_in(ctx.user), "/admin/minecraft/servers/#{ctx.server.id}")
+    detail |> form("#join-address", join_address: "play.example.com:25566") |> render_submit()
+    assert :ok = Minecraft.publish(ctx.server.id, @fixture)
+
+    assert %{
+             "servers" => [
+               %{
+                 "status" => "live",
+                 "online" => 0,
+                 "capacity" => 20,
+                 "name" => "Survival",
+                 "motd" => "Bring a bed.",
+                 "join_address" => "play.example.com:25566"
+               }
+             ]
+           } = json_response(get(api(token), path), 200)
+
+    assert :ok = Minecraft.publish(ctx.server.id, Map.delete(@fixture, "motd"))
+    assert %{"servers" => [%{"motd" => nil}]} = json_response(get(api(token), path), 200)
+    assert {:error, 422} = Minecraft.publish(ctx.server.id, Map.put(@fixture, "motd", %{}))
+  end
+
   defp signed_in(user),
     do: build_conn() |> init_test_session(%{session_token: Accounts.create_session(user)})
 

@@ -32,8 +32,11 @@ defmodule StrawberryWeb.BackofficeAppsTest do
     assert attributes(page, "nav[aria-label=Backoffice] use", "href") ==
              Enum.map(~w(keys mailbox music), &("/images/strawberry-icons.svg#" <> &1))
 
-    assert attributes(page, "#key-preset optgroup", "label") == ["Mailbox", "Music"]
-    assert attributes(page, "#key-preset option", "value") == @mailbox_presets ++ @music_presets
+    assert attributes(page, "#key-preset optgroup", "label") == ["Mailbox", "Music", "Minecraft"]
+
+    assert attributes(page, "#key-preset option", "value") ==
+             @mailbox_presets ++ @music_presets ++ ["minecraft/directory"]
+
     assert text(page, "#key-#{website.id} p") =~ "Music · Website read only"
     assert text(page, "#key-#{older.id} p") =~ "retired:write, retired:read"
 

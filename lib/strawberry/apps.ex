@@ -34,8 +34,9 @@ defmodule Strawberry.Apps do
         id: "minecraft",
         name: "Minecraft",
         backoffice_path: fn -> ~p"/admin/minecraft" end,
-        server_bound: true,
+        server_presets: ~w(reader writer),
         presets: [
+          {"directory", "Server directory", ~w(minecraft:list)},
           {"reader", "Server reader", ~w(minecraft:read)},
           {"writer", "Server publisher", ~w(minecraft:write)}
         ]
@@ -66,7 +67,10 @@ defmodule Strawberry.Apps do
   end
 
   def grant_options(user, apps) do
-    for {app, presets} <- with_presets(user, apps), !Map.get(app, :server_bound, false) do
+    for {app, presets} <- with_presets(user, apps),
+        presets =
+          Enum.reject(presets, fn {id, _, _} -> id in Map.get(app, :server_presets, []) end),
+        presets != [] do
       {app.name, Enum.map(presets, fn {id, label, _} -> {label, "#{app.id}/#{id}"} end)}
     end
   end

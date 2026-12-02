@@ -29,7 +29,7 @@ defmodule StrawberryWeb.MinecraftLive do
 
   defp load(_, user, socket) do
     subscribe(socket, owner_topic(user))
-    socket = socket |> assign(:names, %{}) |> stream(:servers, [])
+    socket = socket |> assign(:registrations, %{}) |> stream(:servers, [])
     {:ok, Enum.reduce(Minecraft.servers(user), socket, &watch_server/2)}
   end
 
@@ -41,10 +41,12 @@ defmodule StrawberryWeb.MinecraftLive do
 
   defp watch_server(server, socket) do
     subscribe(socket, LiveState.topic(server.id))
-    state = LiveState.read(server.id)
+    remember_server(socket, server)
+  end
 
-    stream_insert(socket, :servers, Map.put(server, :state, state))
-    |> update(:names, fn names -> Map.put(names, server.id, server.name) end)
+  defp remember_server(socket, server) do
+    stream_insert(socket, :servers, Map.put(server, :state, LiveState.read(server.id)))
+    |> update(:registrations, &Map.put(&1, server.id, server))
   end
 
   defp refresh_keys(socket),
@@ -53,6 +55,9 @@ defmodule StrawberryWeb.MinecraftLive do
   @impl true
   def handle_info(%Phoenix.Socket.Broadcast{event: "created", payload: server}, socket),
     do: {:noreply, watch_server(server, socket)}
+
+  def handle_info(%Phoenix.Socket.Broadcast{event: "address_updated", payload: server}, socket),
+    do: {:noreply, remember_server(socket, server)}
 
   def handle_info(
         %Phoenix.Socket.Broadcast{topic: "minecraft:updates:" <> id, payload: state},
@@ -66,11 +71,11 @@ defmodule StrawberryWeb.MinecraftLive do
 
       :index ->
         {:noreply,
-         stream_insert(socket, :servers, %{
-           id: id,
-           name: Map.fetch!(socket.assigns.names, id),
-           state: state
-         })}
+         stream_insert(
+           socket,
+           :servers,
+           Map.put(Map.fetch!(socket.assigns.registrations, id), :state, state)
+         )}
     end
   end
 
@@ -89,6 +94,26 @@ defmodule StrawberryWeb.MinecraftLive do
 
       _ ->
         failure(socket)
+    end
+  end
+
+  def handle_event(
+        "address",
+        %{"join_address" => address},
+        %{assigns: %{server: server}} = socket
+      ) do
+    case Minecraft.update_address(socket.assigns.current_user, server.id, address) do
+      {:ok, saved} ->
+        Endpoint.broadcast(owner_topic(socket.assigns.current_user), "address_updated", saved)
+        {:noreply, socket |> assign(:server, saved) |> put_flash(:info, "Join address saved.")}
+
+      _ ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "Enter a host and optional port, such as play.example.com:25565."
+         )}
     end
   end
 
@@ -168,7 +193,13 @@ defmodule StrawberryWeb.MinecraftLive do
               Create a server to connect your first plugin.
             </p>
             <div :for={{dom_id, server} <- @streams.servers} id={dom_id} class="row">
-              <.link navigate={~p"/admin/minecraft/servers/#{server.id}"}>{server.name}</.link>
+              <div>
+                <.link navigate={~p"/admin/minecraft/servers/#{server.id}"}>{server.name}</.link>
+                <p :if={server.join_address} class="meta">{server.join_address}</p>
+                <p :if={server.state.snapshot && server.state.snapshot["motd"]}>
+                  {server.state.snapshot["motd"]}
+                </p>
+              </div>
               <span>{server.state.status} {if server.state.snapshot,
                 do:
                   "· #{server.state.snapshot["online"]}/#{server.state.snapshot["capacity"]} players · #{server.state.received_at}"}</span>
@@ -193,6 +224,20 @@ defmodule StrawberryWeb.MinecraftLive do
             <dt>Ticks per second</dt><dd>{@state.snapshot["tps"]}</dd>
             <dt>World time</dt><dd>{@state.snapshot["world_time"]}</dd>
           </dl>
+        </.panel>
+        <.panel title="Server directory">
+          <p :if={@state.snapshot && @state.snapshot["motd"]}>{@state.snapshot["motd"]}</p>
+          <.form for={@form} id="join-address" phx-submit="address" class="stack py-4">
+            <.input
+              id="join-host"
+              field={@form[:join_address]}
+              value={@server.join_address}
+              label="Join address"
+              placeholder="play.example.com:25565"
+              maxlength="255"
+            />
+            <.button>Save address</.button>
+          </.form>
         </.panel>
         <.panel title="Connect Paper">
           <p>
