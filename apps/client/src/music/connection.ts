@@ -51,7 +51,56 @@ export async function postConnection(action: string, csrf: string, body: object)
   return response;
 }
 
-type Player = { authorize(): Promise<string>; unauthorize(): Promise<void> };
+type TokenListener = (event: { userToken?: string }) => void;
+
+type Player = {
+  authorize(): Promise<string>;
+  unauthorize(): Promise<void>;
+  addEventListener(name: "userTokenDidChange", listener: TokenListener): void;
+  removeEventListener(name: "userTokenDidChange", listener: TokenListener): void;
+};
+
+export async function authorize(player: Player) {
+  let issued: string | undefined;
+  const remember: TokenListener = ({ userToken }) => {
+    if (typeof userToken === "string" && userToken.trim()) {
+      issued = userToken.trim();
+    }
+  };
+
+  player.addEventListener("userTokenDidChange", remember);
+
+  try {
+    return await player.authorize();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : error;
+
+    if (message === "Storefront Country Code error.") {
+      // MusicKit checks the storefront after issuing a grant. Strawberry independently
+      // verifies that grant with Apple's listening-history endpoint before saving it.
+      if (issued) {
+        return issued;
+      }
+
+      throw new Error(
+        "Apple could not verify your storefront. Continue with Apple to try again.",
+        { cause: error },
+      );
+    }
+
+    if (error instanceof Error && error.name === "NotAllowedError") {
+      throw new Error("Allow pop-ups for JamOS, then continue with Apple.", {
+        cause: error,
+      });
+    }
+
+    throw new Error("Apple did not grant access. Continue with Apple to try again.", {
+      cause: error,
+    });
+  } finally {
+    player.removeEventListener("userTokenDidChange", remember);
+  }
+}
 
 type Kit = {
   configure(options: {

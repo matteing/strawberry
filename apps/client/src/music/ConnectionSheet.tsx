@@ -10,6 +10,7 @@ import {
   ActionRow,
 } from "@strawberry/ui";
 import {
+  authorize,
   ConnectionError,
   getSettings,
   postConnection,
@@ -116,7 +117,7 @@ export function ConnectionSheet({
       return;
     }
 
-    const token = grant ?? (await session.player.authorize());
+    const token = grant ?? (await authorize(session.player));
     setGrant(token);
 
     if (!token?.trim()) {

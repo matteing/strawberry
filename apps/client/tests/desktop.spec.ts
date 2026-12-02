@@ -289,3 +289,95 @@ test("key issuance sends each selected scope and both commute IDs", async ({ pag
     commute_ids: ["outbound", "return"],
   });
 });
+
+test("Apple consent survives a failed storefront check and a verification retry", async ({
+  page,
+}) => {
+  await strawberry(page, "Ada", null, ["music"]);
+  const completed: unknown[] = [];
+  await page.route("**/admin/api/monitor/music", (route) =>
+    route.fulfill({
+      json: { status: "needs_reauthorization", current: null, recent: [] },
+    }),
+  );
+  await page.route("**/admin/api/music/connection", (route) =>
+    route.fulfill({
+      json: {
+        status: "needs_reauthorization",
+        verified_at: null,
+        last_success_at: null,
+        encryption_ready: true,
+        has_key: true,
+        team_id: null,
+        key_id: null,
+        csrf: "fixture",
+      },
+    }),
+  );
+  await page.route("**/admin/api/music/connection/begin", (route) =>
+    route.fulfill({
+      json: { nonce: "attempt", developer_token: "fixture", expires_in: 300 },
+    }),
+  );
+  await page.route("**/admin/api/music/connection/complete", (route) => {
+    completed.push(route.request().postDataJSON());
+
+    return completed.length === 1
+      ? route.fulfill({ status: 503, json: { error: "Retry verification." } })
+      : route.fulfill({ json: { status: "scheduled" } });
+  });
+  await page.addInitScript(() => {
+    const events = new Set<(event: { userToken?: string }) => void>();
+    let attempts = 0;
+    const player = {
+      async authorize(): Promise<string> {
+        await Promise.resolve();
+        attempts++;
+
+        for (const notify of events) {
+          if (attempts !== 2) {
+            notify({ userToken: attempts === 1 ? "cancelled" : "issued" });
+          }
+
+          notify({});
+        }
+
+        if (attempts === 1) {
+          throw new Error("Unauthorized");
+        }
+
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- MusicKit rejects with this literal.
+        throw "Storefront Country Code error.";
+      },
+      async unauthorize() {},
+      addEventListener(_name: string, listener: (event: { userToken?: string }) => void) {
+        events.add(listener);
+      },
+      removeEventListener(
+        _name: string,
+        listener: (event: { userToken?: string }) => void,
+      ) {
+        events.delete(listener);
+      },
+    };
+    window.MusicKit = { configure: async () => {}, getInstance: () => player };
+  });
+
+  await page.goto("/music");
+  await page.getByRole("button", { name: "Connection…" }).click();
+  await page.getByRole("button", { name: "Connect…", exact: true }).click();
+  const consent = page.getByRole("button", { name: "Continue with Apple" });
+  await consent.click();
+  await expect(page.getByRole("status")).toContainText("Apple did not grant access");
+  await consent.click();
+  await expect(page.getByRole("status")).toContainText(
+    "could not verify your storefront",
+  );
+  expect(completed).toHaveLength(0);
+  await consent.click();
+  await page.getByRole("button", { name: "Retry verification" }).click();
+  await expect(page.getByRole("status")).toContainText("Apple Music connected");
+  expect(completed).toEqual(
+    Array(2).fill({ nonce: "attempt", music_user_token: "issued" }),
+  );
+});
