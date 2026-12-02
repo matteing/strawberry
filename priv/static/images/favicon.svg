@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">
+  <title>Strawberry</title>
+  <g transform="translate(-1 -.2)" stroke="#782b42" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#f9e4ec" d="M12 7c-4-2-9-.4-8.5 4.3.5 4.5 5.7 10 8.5 10s8.2-5.5 8.6-10C21 7 16.4 5.6 12 7Z"/>
+    <path fill="#edf5eb" stroke="#386046" d="M11.8 7.4 7 4.4q3-.5 5 1-1.4-2.7-.3-4.1 2.2 1.6 2 4 2.6-2.2 4.7-1.4l-4.6 3.7"/>
+    <circle cx="8.9" cy="11.7" r=".95" fill="#782b42" stroke="none"/>
+    <path fill="none" d="M13.4 11.9q1.3-1.9 3-.4M10.2 14.2q1.8 2.2 3.8-.2"/>
+  </g>
+</svg>
