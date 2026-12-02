@@ -79,7 +79,7 @@ Keep the keyring with your backup credentials. The highest version encrypts new 
 
 Use the configured endpoint origin for the browser flow. In production, serve the backoffice over HTTPS at `PHX_HOST`. Keep a single Strawberry process group running the poll queue and Oban cron. `MUSIC_POLL_INTERVAL_SECONDS` defaults to 15 and accepts 1 to 30 seconds.
 
-The Music screen shows poll health, the estimated current track while fresh, and a link to the paginated listening archive. PostgreSQL keeps all observed listens. The first successful snapshot after a restart or outage establishes a baseline. Only subsequent changes to the leading track create a listening record. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
+The Music screen shows poll health, the estimated current track while fresh, and a link to the paginated listening archive. PostgreSQL keeps all observed listens. Postgres preserves the last observation and active estimate across short restarts. A change of track between fresh polls starts a new listen. Strawberry estimates its start at the previous track’s predicted end when that falls between observations, or halfway between observations for a skip. The first poll after a new connection or a gap of 45 seconds establishes a fresh baseline. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
 
 ## Release options
 

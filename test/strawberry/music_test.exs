@@ -152,7 +152,8 @@ defmodule Strawberry.MusicTest do
     assert {:ok, "browser-grant"} = Credentials.decrypt(:user_token, Music.account().user_token)
   end
 
-  test "the worker handles A → B → A, duplicate commits, and a restart baseline", context do
+  test "the worker handles A → B → A, duplicate commits, and a transition across a short restart",
+       context do
     connect_account(context)
 
     accept([song("a")])
@@ -183,11 +184,11 @@ defmodule Strawberry.MusicTest do
     assert [%{track: %{apple_id: "a"}}, %{track: %{apple_id: "b"}}] = Music.history()
 
     update_account(boot_id: Ecto.UUID.generate())
-    assert Music.current_playback(Music.account()) == nil
+    assert Music.current_playback(Music.account()).track["id"] == "a"
     accept([song("c")])
     assert :ok = PollAccount.perform(pending_job())
-    assert Music.account().estimated_started_at == nil
-    assert length(Music.history()) == 2
+    assert Music.current_playback(Music.account()).track["id"] == "c"
+    assert length(Music.history()) == 3
   end
 
   test "the full Apple 401 retry sequence leaves time to record a failure", context do
@@ -279,8 +280,9 @@ defmodule Strawberry.MusicTest do
     {active, ^second} = Playback.observe(account, second, observed_at, observed_at, boot)
     account = struct(account, Map.put(active, :last_success_at, observed_at))
 
-    assert Playback.current?(account, DateTime.add(origin, 44_999, :millisecond), boot)
-    refute Playback.current?(account, DateTime.add(origin, 45, :second), boot)
+    assert active.estimated_started_at == DateTime.add(origin, 7500, :millisecond)
+    assert Playback.current?(account, DateTime.add(origin, 37_499, :millisecond))
+    refute Playback.current?(account, DateTime.add(origin, 37_500, :millisecond))
 
     {expired, nil} =
       Playback.observe(
@@ -304,6 +306,35 @@ defmodule Strawberry.MusicTest do
 
     assert after_gap.head_key == "songs:c"
     assert after_gap.estimated_started_at == nil
+  end
+
+  test "a short restart preserves progress, recognizes a natural ending, and cannot revive an expired track" do
+    origin = ~U[2026-12-01 12:00:00.000000Z]
+    old = Ecto.UUID.generate()
+    new = Ecto.UUID.generate()
+    head = %{"type" => "songs", "id" => "a", "duration_ms" => 60_000}
+
+    account = %Account{
+      boot_id: old,
+      head_key: "songs:a",
+      last_success_at: DateTime.add(origin, 40),
+      estimated_started_at: origin,
+      playback_duration_ms: 60_000,
+      playback_expires_at: DateTime.add(origin, 60)
+    }
+
+    at = DateTime.add(origin, 55)
+    {renewed, nil} = Playback.observe(account, head, at, at, new)
+    assert renewed.estimated_started_at == origin
+    assert renewed.boot_id == new
+    at = DateTime.add(origin, 65)
+    {expired, nil} = Playback.observe(account, head, at, at, new)
+    assert expired.estimated_started_at == nil
+    next = %{head | "id" => "b"}
+    {changed, ^next} = Playback.observe(account, next, at, at, new)
+    assert changed.estimated_started_at == DateTime.add(origin, 60)
+    {reset, nil} = Playback.observe(%{account | boot_id: nil}, next, at, at, new)
+    assert reset.estimated_started_at == nil
   end
 
   test "a healthy poll renews a durationless estimate to the new heartbeat deadline" do

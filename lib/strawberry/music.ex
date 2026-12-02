@@ -88,7 +88,7 @@ defmodule Strawberry.Music do
   defp history_cursor(_), do: :error
 
   def current_playback(account, now \\ DateTime.utc_now()) do
-    if account.status in @polling_statuses and Playback.current?(account, now, boot_id()) do
+    if account.status in @polling_statuses and Playback.current?(account, now) do
       %{
         track: List.first(account.recent["tracks"]),
         estimated_started_at: account.estimated_started_at,
