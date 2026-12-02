@@ -1,6 +1,5 @@
 defmodule StrawberryWeb.MuniTest do
   use StrawberryWeb.ConnCase
-  require Phoenix.LiveViewTest
   import Phoenix.ChannelTest, only: [subscribe_and_join: 2, assert_push: 2]
   alias Strawberry.{Accounts, Muni}
   alias Strawberry.Muni.{Commute, Feed, Provider}
@@ -35,22 +34,17 @@ defmodule StrawberryWeb.MuniTest do
 
   test "Home and Work accept an address independently and automatically plan both directions" do
     user = owner("route-review")
-    assert redirected_to(get(build_conn(), "/admin/muni")) == "/admin/login"
+    assert response(get(build_conn(), "/admin/api/muni/settings"), 401)
     session = init_test_session(build_conn(), %{session_token: Accounts.create_session(user)})
     {:ok, regular} = Accounts.bootstrap_user(:regular, "visitor", "local-test-password")
 
     assert response(
              get(
                init_test_session(build_conn(), %{session_token: Accounts.create_session(regular)}),
-               "/admin/muni"
+               "/admin/api/muni/settings"
              ),
              403
            )
-
-    {:ok, view, html} = Phoenix.LiveViewTest.live(session, "/admin/muni")
-    assert html =~ "Home address"
-    assert html =~ "Work address"
-    refute html =~ "Private places"
 
     Req.Test.stub(Strawberry.Muni.Geocoder, fn conn ->
       dest = Plug.Conn.fetch_query_params(conn).query_params["address"]
@@ -68,26 +62,22 @@ defmodule StrawberryWeb.MuniTest do
     end)
 
     submit = fn role, attrs ->
-      Phoenix.LiveViewTest.render_submit(view, "save-location", %{
-        "role" => role,
-        "place" => attrs
-      })
+      put(session, "/admin/api/muni/locations/" <> role, attrs).status
     end
 
     submit.("work", %{"mode" => "pin", "latitude" => 37.737, "longitude" => -122.389})
     assert Muni.commutes(user) == []
-    assert submit.("home", %{"street_address" => "unknown"}) =~ "more specific"
-    assert submit.("home", %{"street_address" => "1 Test Street"}) =~ "One transfer"
+    assert submit.("home", %{"street_address" => "unknown"}) == 422
+    assert submit.("home", %{"street_address" => "1 Test Street"}) == 204
     [back, out] = Muni.commutes(user)
     assert Enum.map(out.legs, & &1["route"]) == ~w(N T)
     assert Enum.map(back.legs, & &1["route"]) == ~w(T N)
 
-    assert submit.("home", %{"mode" => "pin", "latitude" => 36.0, "longitude" => -120.0}) =~
-             "No Metro route"
+    assert submit.("home", %{"mode" => "pin", "latitude" => 36.0, "longitude" => -120.0}) == 204
 
     assert Enum.all?(Muni.commutes(user), &(&1.legs == []))
     assert length(Muni.places(user)) == 2
-    Phoenix.LiveViewTest.render_click(view, "remove-location", %{"role" => "work"})
+    delete(session, "/admin/api/muni/locations/work")
     assert Muni.commutes(user) == []
     assert [%{role: "home"}] = Muni.places(user)
   end
@@ -104,8 +94,6 @@ defmodule StrawberryWeb.MuniTest do
       })
 
     session = init_test_session(build_conn(), %{session_token: Accounts.create_session(user)})
-    {:ok, view, html} = Phoenix.LiveViewTest.live(session, "/admin/muni")
-    assert html =~ "Waiting for the first update"
     [leg] = outbound.legs
     code = leg["code"]
     now = DateTime.utc_now(:second)
@@ -122,12 +110,12 @@ defmodule StrawberryWeb.MuniTest do
     sample = fn timestamp, rows ->
       :sys.replace_state(Feed, fn state -> put_in(state.stops[code], {timestamp, rows}) end)
       Phoenix.PubSub.broadcast(Strawberry.PubSub, Muni.topic(outbound.id), :refresh)
-      Phoenix.LiveViewTest.render(view)
+      hd(hd(json_response(get(session, "/admin/api/monitor/muni"), 200)["boards"])["legs"])
     end
 
-    assert sample.(now, values) =~ "Live · 3 min and 6 min"
-    assert sample.(DateTime.add(now, -65), values) =~ "Feed delayed · last updated 1 min ago"
-    assert sample.(now, []) =~ "Live · no upcoming arrivals"
+    assert length(sample.(now, values)["arrivals"]) == 3
+    assert sample.(DateTime.add(now, -65), values)["status"] == "stale"
+    assert sample.(now, [])["arrivals"] == []
   end
 
   test "owner locations, atomic grants and private device payloads" do

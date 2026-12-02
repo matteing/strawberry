@@ -15,7 +15,7 @@ Strawberry gives them a Postgres database and a backoffice where I can manage me
 
 ## Stack
 
-- **Elixir and Phoenix** let the HTTP API, backoffice, and device connections live in one application. Phoenix Channels give each mailbox a private WebSocket channel for new messages and read receipts.
+- **Elixir and Phoenix** serve the HTTP API and device connections. The React backoffice runs at [my.matteing.com](https://my.matteing.com). Phoenix Channels give each mailbox a private WebSocket channel for new messages and read receipts.
 - **PostgreSQL and Ecto** keep the state I care about, from the first time a message was read to the tracks I played last week. Each app owns its tables and migrations.
 - **Oban** uses that same database for background jobs. Apple Music polls can retry after an outage, and a mailbox notification can be queued in the same transaction that saves the message.
 - **mise** gives me one set of commands for the Phoenix app under `apps/server/` and the Java plugin under `integrations/minecraft/paper/`. Mix builds the app, and the Gradle wrapper builds the plugin JAR.
@@ -32,7 +32,7 @@ mise run setup
 mise run server:dev
 ```
 
-[Create the two accounts](docs/guide.md#run-locally), then sign in to the [backoffice](http://localhost:4000/admin).
+[Create the two accounts](docs/guide.md#run-locally), run `mise run client:dev`, and sign in to [JamOS](http://localhost:5174).
 
 For a first API call, create a Mailbox key with read access and try `GET /v1/mailbox/phrases`. The [Hurl examples](apps/server/test/http) show the requests, and the [OpenAPI spec](openapi.json) describes the responses.
 

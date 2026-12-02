@@ -17,7 +17,7 @@ defmodule StrawberryWeb do
   those modules here.
   """
 
-  def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
+  def static_paths, do: ~w(home.css assets fonts images favicon.ico robots.txt)
 
   def router do
     quote do
@@ -79,8 +79,6 @@ defmodule StrawberryWeb do
     quote do
       # HTML escaping functionality
       import Phoenix.HTML
-      # Core UI components
-      import StrawberryWeb.CoreComponents
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

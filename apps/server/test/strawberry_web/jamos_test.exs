@@ -15,7 +15,7 @@ defmodule StrawberryWeb.JamOSTest do
     assert response(get(conn, "/admin/api/mailbox/messages"), 401) == ""
   end
 
-  test "HTML sign-in and JamOS share a session and recipient read receipts", %{conn: conn} do
+  test "JamOS restores an existing session and recipient read receipts", %{conn: conn} do
     conn = %{conn | remote_ip: {192, 0, 2, 177}}
 
     password = "local-jamos-test-password"
@@ -30,13 +30,13 @@ defmodule StrawberryWeb.JamOSTest do
         "client_message_id" => Ecto.UUID.generate()
       })
 
-    html = post(conn, "/admin/login", %{username: sender.username, password: password})
+    existing = init_test_session(conn, %{session_token: Accounts.create_session(sender)})
 
     assert %{
              "user" => %{"role" => "superuser"},
              "apps" => ["mailbox", "music", "minecraft", "muni", "keys", "tasks"]
            } =
-             json_response(get(recycle(html), @session), 200)
+             json_response(get(existing, @session), 200)
 
     guest = get(conn, @session)
     assert %{"user" => nil, "csrf" => csrf} = json_response(guest, 200)
@@ -70,7 +70,7 @@ defmodule StrawberryWeb.JamOSTest do
 
     %{"read_at" => at} = json_response(put(write.(), uri <> "/read"), 200)
     assert is_binary(at)
-    assert %{"read_at" => ^at} = json_response(get(recycle(html), uri), 200)
+    assert %{"read_at" => ^at} = json_response(get(existing, uri), 200)
     assert response(delete(write.(), @session), 204) == ""
     assert response(get(recycle(logged_in), uri), 401) == ""
   end

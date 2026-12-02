@@ -193,29 +193,6 @@ defmodule StrawberryWeb.MailboxTest do
     assert_broadcast "message_read", %{message_id: ^id}
   end
 
-  test "backoffice lists messages and only a superuser can manage phrases", context do
-    conn = %{context.conn | remote_ip: {127, 0, 0, 95}}
-    admin = login(conn, context.sender)
-    regular = login(conn, context.recipient)
-
-    assert html_response(get(recycle(regular), "/admin/mailbox"), 200) =~ "Inbox"
-    assert html_response(get(recycle(regular), "/admin/mailbox?folder=sent"), 200) =~ "Sent"
-    assert response(get(recycle(regular), "/admin/mailbox/phrases"), 403) == "Forbidden"
-
-    assert response(post(recycle(regular), "/admin/mailbox/phrases", %{text: "No access"}), 403) ==
-             "Forbidden"
-
-    assert html_response(get(recycle(admin), "/admin/mailbox/phrases"), 200) =~ "Phrase catalog"
-
-    assert redirected_to(
-             post(recycle(admin), "/admin/mailbox/phrases", %{text: "Have a lovely day"})
-           ) ==
-             "/admin/mailbox/phrases"
-
-    assert html_response(get(recycle(admin), "/admin/mailbox/phrases"), 200) =~
-             "Have a lovely day"
-  end
-
   defp key_for(user, preset \\ "read_write") do
     {:ok, {_key, token}} = Accounts.create_key(user, "mailbox", preset, "Mailbox test", "90")
     token
@@ -230,9 +207,6 @@ defmodule StrawberryWeb.MailboxTest do
       conn
       |> put_req_header("content-type", "application/json")
       |> put_req_header("authorization", "Bearer " <> token)
-
-  defp login(conn, user),
-    do: post(conn, "/admin/login", %{username: user.username, password: @password})
 
   defp connect_key(token) do
     info = %{auth_token: token, peer_data: %{address: {10, 0, 0, 80}}}

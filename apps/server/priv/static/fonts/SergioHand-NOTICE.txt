@@ -1,5 +1,0 @@
-Sergio Hand
-Copyright 2026 Sergio Mattei. All rights reserved.
-
-The font and original handwriting belong to Sergio Mattei.
-Source and rights notice: https://github.com/matteing/hand/blob/main/FONT-NOTES.txt

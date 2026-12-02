@@ -94,10 +94,12 @@ defmodule StrawberryWeb.MusicFeedTest do
       assert json_response(get(bearer(ctx.owner), "/v1/music/history?" <> query), 422)
     end
 
-    admin = post(ctx.conn, "/admin/login", %{username: "owner", password: "local-test-password"})
+    admin = init_test_session(ctx.conn, %{session_token: Accounts.create_session(ctx.admin)})
 
-    assert html_response(get(recycle(admin), "/admin/music/history?limit=2"), 200) =~
-             "Older listens"
+    assert %{"next_cursor" => next} =
+             json_response(get(admin, "/admin/api/music/history?limit=2"), 200)
+
+    assert is_binary(next)
   end
 
   test "tickets can only open public music, expire, and follow parent revocation", ctx do

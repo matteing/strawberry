@@ -17,7 +17,7 @@ Bootstrap the two accounts from a trusted shell. The setup command reads `STRAWB
 mix run --no-start -e 'Strawberry.Release.bootstrap()'
 ```
 
-Open `http://localhost:4000/admin` to sign in and create a key. Copy the secret when it appears. Strawberry stores only a digest and records creation and revocation as audit events. The regular user has access to Mailbox and their own keys. The superuser can also issue Music keys and the Music website credential.
+Run `mise run client:dev` at the repository root and open `http://localhost:5174/keys` to sign in and create a key. Copy the secret when it appears. Strawberry stores only a digest and records creation and revocation as audit events. The regular user has access to Mailbox and their own keys. The superuser can also issue Music keys and the Music website credential.
 
 ## Run the HTTP examples
 
@@ -45,7 +45,7 @@ Use [OpenAPI](../openapi.json) to look up schemas and status codes. Add an execu
 
 ## Use Mailbox
 
-The backoffice has **Inbox** and **Sent** tabs. Both users manage their device keys under **API keys**. The superuser manages the shared phrase catalog under **Mailbox → Phrases**. Editing or retiring a phrase preserves the wording of messages already sent.
+The backoffice has **Inbox** and **Sent** tabs. Both users manage their device keys under **Keychain**. The superuser manages the shared phrase catalog under **Mailbox → Phrases**. Editing or retiring a phrase preserves the wording of messages already sent.
 
 A device uses `GET /v1/mailbox/recipients` and `GET /v1/mailbox/phrases` to fill its pickers. Use a new `client_message_id` for each new send and reuse it on retry. Listing the inbox leaves the message unread. Send `PUT /v1/mailbox/messages/{id}/read` after the full phrase appears. Retries return the same `read_at`.
 
@@ -66,7 +66,7 @@ Each event contains a `message_id`. Fetch `GET /v1/mailbox/messages/{id}` to ref
 
 ## API key scopes
 
-In **API keys → Create a key**, select individual scopes across any apps available to your account. For example, a device with `mailbox:write` and `music:public:read` can send a message and display public playback. It needs `mailbox:read` to discover recipients or phrases. The same bearer key works for both apps. Use each app’s capabilities endpoint to discover its effective operations.
+In **Keychain → New key**, select individual scopes across any apps available to your account. For example, a device with `mailbox:write` and `music:public:read` can send a message and display public playback. It needs `mailbox:read` to discover recipients or phrases. The same bearer key works for both apps. Use each app’s capabilities endpoint to discover its effective operations.
 
 For `minecraft:read` or `minecraft:write`, select one server you own. The separate `minecraft:list` scope grants access to the owner’s directory. Each server supports one active publisher. Revocation applies to the entire key, including its other app grants. The server’s Rotate writer action replaces the old credential and preserves its granted scopes.
 
@@ -88,14 +88,14 @@ Upgrading from the single-account schema discards the previous connection, cache
 
 Keep the keyring with your backup credentials. The highest version encrypts new values. Keep older versions available while any stored credential or backup still uses them.
 
-1. Sign in as the Strawberry superuser who will own this connection. Open **Music → Add a signing key**.
+1. Sign in as the Strawberry superuser who will own this connection. Open **Music → Connection… → Add signing key…**.
 2. Enter the Apple Developer Team ID and Key ID, upload the MusicKit `.p8` file, and confirm your Strawberry password. Strawberry checks the key with Apple before activating it.
 3. On **Music → Connection**, choose **Connect Apple Music** and complete Apple’s consent flow. Use the account whose listening history you want to publish. A successful connection schedules the first Oban poll.
-4. If Apple revokes the grant, return to this screen and choose **Reconnect Apple Music**. Use **Clear Apple sign-in** if MusicKit keeps returning a rejected grant. Replace the `.p8` separately if Apple rejects the signing key.
+4. If Apple revokes the grant, return to this screen and choose **Reconnect…**. Use **Clear browser sign-in…** if MusicKit keeps returning a rejected grant. Replace the `.p8` separately if Apple rejects the signing key.
 
-Use the configured endpoint origin for the browser flow. In production, serve the backoffice over HTTPS at `PHX_HOST`. Keep a single Strawberry process group running the poll queue and Oban cron. `MUSIC_POLL_INTERVAL_SECONDS` defaults to 15 and accepts 1 to 30 seconds.
+Use **Music → Connection…** in JamOS for browser authorization. The developer token is bound to the configured JamOS origin. Keep a single Strawberry process group running the poll queue and Oban cron. `MUSIC_POLL_INTERVAL_SECONDS` defaults to 15 and accepts 1 to 30 seconds.
 
-The Music screen shows poll health, the estimated current track while fresh, and a link to the paginated listening archive. PostgreSQL keeps all observed listens. Postgres preserves the last observation and active estimate across short restarts. A change of track between fresh polls starts a new listen. Strawberry estimates its start at the previous track’s predicted end when that falls between observations, or halfway between observations for a skip. The first poll after a new connection or a gap of 45 seconds establishes a fresh baseline. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
+The Music screen shows poll health, the estimated current track while fresh, and the paginated History tab. PostgreSQL keeps all observed listens. Postgres preserves the last observation and active estimate across short restarts. A change of track between fresh polls starts a new listen. Strawberry estimates its start at the previous track’s predicted end when that falls between observations, or halfway between observations for a skip. The first poll after a new connection or a gap of 45 seconds establishes a fresh baseline. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
 
 ## Release options
 
@@ -106,7 +106,7 @@ Rate limits are per Strawberry node. HTTP API and login IP buckets use `conn.rem
 Before treating these as per-client limits, verify the deployed proxy chain and origin access controls, confirm how ingress handles client-supplied forwarding headers, and record the peer addresses Strawberry sees from two distinct clients over REST and both WebSocket paths. Any future client IP handling needs an explicit trusted proxy boundary and consistent identity for HTTP and WebSocket limits.
 
 ```sh
-MIX_ENV=prod mix assets.deploy
+MIX_ENV=prod mix phx.digest
 MIX_ENV=prod mix release
 _build/prod/rel/strawberry/bin/strawberry eval 'Strawberry.Release.migrate()'
 _build/prod/rel/strawberry/bin/strawberry eval 'Strawberry.Release.bootstrap()'
@@ -179,10 +179,8 @@ Set `MUSIC_MOTION_REFERENCE_ALBUMS` to two distinct comma-separated Apple album 
 ## Muni commutes
 
 Set `SFMTA_API_KEY` on the server for the SFMTA UmoIQ prediction service.
-Set Home and Work directly in their backoffice sections. Saving a typed address
-looks it up with the U.S. Census Geocoder. Alternatively, expand the map to
-drop a pin or enter coordinates. OpenStreetMap receives the displayed area and
-browser IP when the map is opened. Devices receive only public transit details
+Open **Muni → Locations…** to set Home and Work. Saving a typed address
+looks it up with the U.S. Census Geocoder. Alternatively, choose **Coordinates** to enter latitude and longitude. Devices receive only public transit details
 and the direction label.
 
 Once both locations are set, saving either one rebuilds both boards. Strawberry
@@ -200,4 +198,4 @@ waiting and becomes stale 45 seconds after its last successful refresh.
 The planner selects the alighting platform and walking buffer for a transfer. A feasible connection requires fresh predictions for the same
 trip at both platforms and a subsequent predicted departure on the next leg.
 A missing match leaves the estimate unknown. Remove individual commute grants
-in Muni or revoke the whole device key in API keys.
+in **Muni → Locations…** or revoke the device key in Keychain.

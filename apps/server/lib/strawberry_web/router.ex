@@ -23,52 +23,10 @@ defmodule StrawberryWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
-    get "/admin/login", SessionController, :new
-    post "/admin/login", SessionController, :create
-    post "/admin/logout", SessionController, :delete
-  end
-
-  scope "/admin", StrawberryWeb do
-    pipe_through [:browser, :backoffice]
-
-    get "/", KeyController, :index
-    post "/keys", KeyController, :create
-    post "/keys/:id/revoke", KeyController, :revoke
-
-    get "/mailbox", MailboxAdminController, :index
-    post "/mailbox/messages/:id/read", MailboxAdminController, :read
-    get "/mailbox/phrases", MailboxAdminController, :phrases
-    post "/mailbox/phrases", MailboxAdminController, :create_phrase
-    post "/mailbox/phrases/:id", MailboxAdminController, :update_phrase
-    post "/mailbox/phrases/:id/retire", MailboxAdminController, :retire_phrase
-
-    get "/music/history", MusicAdminController, :history
-    get "/music/connection", MusicAdminController, :index
-    post "/music/connection/begin", MusicAdminController, :begin_authorization
-    post "/music/connection/complete", MusicAdminController, :complete_authorization
-    get "/music/connection/signing-key", MusicAdminController, :signing_key
-    post "/music/connection/signing-key", MusicAdminController, :replace_signing_key
-
-    live_session :backoffice, on_mount: StrawberryWeb.BackofficeAuth do
-      live "/minecraft", MinecraftLive, :index
-      live "/minecraft/servers/:id", MinecraftLive, :show
-      live "/apps/:app", AppLive
-    end
   end
 
   pipeline :superuser do
     plug StrawberryWeb.BackofficeAuth, :superuser
-  end
-
-  scope "/admin", StrawberryWeb do
-    pipe_through [:browser, :backoffice, :superuser]
-
-    live_session :muni_backoffice, on_mount: [{StrawberryWeb.BackofficeAuth, :superuser}] do
-      live "/muni", MuniLive, :index
-    end
-
-    post "/muni/locations", MuniAdminController, :save_location
-    post "/muni/commutes/:id/grants/:key/delete", MuniAdminController, :remove_grant
   end
 
   scope "/admin" do
@@ -118,10 +76,10 @@ defmodule StrawberryWeb.Router do
 
   scope "/admin/api/music/connection", StrawberryWeb do
     pipe_through [:jamos, :signed_in]
-    get "/", MusicAdminController, :settings
-    post "/begin", MusicAdminController, :browser_begin
-    post "/complete", MusicAdminController, :complete_authorization
-    post "/signing-key", MusicAdminController, :save_key
+    get "/", BrowserMusicController, :settings
+    post "/begin", BrowserMusicController, :browser_begin
+    post "/complete", BrowserMusicController, :complete_authorization
+    post "/signing-key", BrowserMusicController, :save_key
   end
 
   scope "/admin/api/monitor", StrawberryWeb do

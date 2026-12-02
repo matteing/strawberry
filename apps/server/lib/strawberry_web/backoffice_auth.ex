@@ -15,7 +15,7 @@ defmodule StrawberryWeb.BackofficeAuth do
     conn = register_before_send(conn, &put_resp_header(&1, "cache-control", "no-store"))
 
     case Accounts.session_user(get_session(conn, :session_token)) do
-      nil -> conn |> redirect(to: ~p"/admin/login") |> halt()
+      nil -> conn |> redirect(external: desktop()) |> halt()
       user -> assign(conn, :current_user, user)
     end
   end
@@ -23,7 +23,7 @@ defmodule StrawberryWeb.BackofficeAuth do
   def on_mount(:superuser, params, session, socket) do
     case on_mount(:default, params, session, socket) do
       {:cont, %{assigns: %{current_user: %{role: :superuser}}}} = authorized -> authorized
-      {:cont, socket} -> {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/admin")}
+      {:cont, socket} -> {:halt, Phoenix.LiveView.redirect(socket, external: desktop())}
       halted -> halted
     end
   end
@@ -62,5 +62,8 @@ defmodule StrawberryWeb.BackofficeAuth do
     end)
   end
 
-  defp login_redirect(socket), do: Phoenix.LiveView.redirect(socket, to: ~p"/admin/login")
+  defp desktop,
+    do: Application.get_env(:strawberry, :jamos_origin, "https://my.matteing.com") <> "/tasks"
+
+  defp login_redirect(socket), do: Phoenix.LiveView.redirect(socket, external: desktop())
 end

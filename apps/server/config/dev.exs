@@ -25,10 +25,7 @@ config :strawberry, StrawberryWeb.Endpoint,
   code_reloader: true,
   debug_errors: true,
   secret_key_base: "PAiq7NKjkE38sw3UgepS7lBodp6gYF1UVO+Cmi8e4n/89ioH975jF3kV9vRi1Cue",
-  watchers: [
-    esbuild: {Esbuild, :install_and_run, [:strawberry, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:strawberry, ~w(--watch)]}
-  ]
+  watchers: []
 
 # ## SSL Support
 #

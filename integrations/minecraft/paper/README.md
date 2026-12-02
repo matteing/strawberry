@@ -4,7 +4,7 @@ Built for Paper 1.21.11 and Java 21. From the repository root, run `mise install
 
 1. Start Paper once to generate the defaults. The plugin disables itself until configured.
 2. In Strawberry, sign in as a superuser and open **Minecraft → Create server**. Copy the configuration shown once into `plugins/Strawberry/config.yml`. Restrict access to this file to the server operator.
-3. Use the externally reachable HTTPS Strawberry endpoint. Restart Paper, then open the server detail in the backoffice. A live server with zero players is a valid reading.
+3. Use the externally reachable HTTPS Strawberry endpoint. Restart Paper, then open the server in JamOS Minecraft. A live server with zero players is a valid reading.
 4. Issue a reader key on that server’s detail screen for each consuming device. To replace a writer, rotate it, update the plugin configuration, and restart Paper. Rotation preserves the server UUID.
 
 The plugin reports every 20 ticks by default (range 20–1200). It sends occupancy, capacity, the one-minute TPS average capped at 20, and time of day in the primary world. It keeps one pending report during network delays. Strawberry marks the last receipt stale after three expected intervals. One Strawberry node owns the live cache. Restarting that node returns servers to waiting until their next report.
@@ -17,7 +17,7 @@ The plugin authenticates with its writer key and posts to `/v1/minecraft/servers
 
 ## Discovering servers
 
-In the backoffice, open **API keys → Create a key** and choose **Minecraft · Server directory**. Set the player-facing hostname or IP (and optional port) on each Minecraft server’s detail screen. Clear the field to remove its join address.
+In the backoffice, open **Keychain → New key** and choose **Minecraft · Server directory**. Set the player-facing hostname or IP (and optional port) in **Minecraft → Settings… → Join address**. Clear the field to remove its join address.
 
 ```sh
 curl -fsS -H "Authorization: Bearer $DIRECTORY_KEY" \

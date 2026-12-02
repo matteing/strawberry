@@ -24,11 +24,6 @@ dir = "{{config_root}}/apps/server"
 env.MIX_ENV = "test"
 run = ["mix deps.get", "mix precommit"]
 
-[tasks."server:js:check"]
-alias = "js:check"
-dir = "{{config_root}}/apps/server"
-run = "node --test test/js/*.test.mjs"
-
 [tasks."ui:install"]
 run = "npm ci"
 
@@ -60,7 +55,7 @@ run = "docker build --file apps/server/Dockerfile --tag strawberry:local ."
 run = "docker build --file apps/client/Dockerfile --tag strawberry-client:local ."
 
 [tasks.check]
-depends = ["server:check", "server:js:check", "ui:check", "paper:check"]
+depends = ["server:check", "ui:check", "paper:check"]
 
 [tasks.build]
 depends = ["server:build", "ui:build", "client:build", "paper:build"]

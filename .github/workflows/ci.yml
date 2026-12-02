@@ -29,7 +29,8 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 30 --retry-connrefused --max-time 5 --retry-delay 1 http://127.0.0.1:4000/readyz
-          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:4000/admin/login
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:4000/admin/api/session
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4000/admin/login)" = 404
       - run: mise run check
       - run: npx --no-install playwright install --with-deps chromium
       - run: mise run ui:test

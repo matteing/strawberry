@@ -38,7 +38,7 @@ defmodule StrawberryWeb.TasksAuthTest do
     for path <- ["/admin/tasks", "/admin/tasks/jobs", "/admin/tasks/jobs/1" | assets()] do
       for denied <- [conn, owner] do
         resp = get(denied, path)
-        assert redirected_to(resp) == "/admin/login"
+        assert redirected_to(resp) == "https://my.matteing.com/tasks"
         assert get_resp_header(resp, "cache-control") == ["no-store"]
       end
 
@@ -64,7 +64,7 @@ defmodule StrawberryWeb.TasksAuthTest do
     rendered = get(owner, "/admin/tasks")
     assert html_response(rendered, 200) =~ "Oban"
     Accounts.delete_session(token)
-    assert {:error, {:redirect, %{to: "/admin/login"}}} = live(rendered)
+    assert {:error, {:redirect, %{to: "https://my.matteing.com/tasks"}}} = live(rendered)
   end
 
   test "LiveView checks the current owner role again on connect", %{conn: conn} do
@@ -73,15 +73,15 @@ defmodule StrawberryWeb.TasksAuthTest do
     rendered = get(owner, "/admin/tasks")
     assert html_response(rendered, 200) =~ "Oban"
     Accounts.session_user(token) |> Ecto.Changeset.change(role: :regular) |> Repo.update!()
-    assert {:error, {:redirect, %{to: "/admin"}}} = live(rendered)
+    assert {:error, {:redirect, %{to: "https://my.matteing.com/tasks"}}} = live(rendered)
   end
 
   test "logging out closes an already connected Tasks dashboard", %{conn: conn} do
     start_metrics()
     {owner, _token} = session(conn, :superuser)
     {:ok, view, _html} = live(owner, "/admin/tasks")
-    assert redirected_to(post(owner, "/admin/logout")) == "/admin/login"
-    assert_redirect(view, "/admin/login")
+    assert response(delete(owner, "/admin/api/session"), 204) == ""
+    assert_redirect(view, "https://my.matteing.com/tasks")
   end
 
   test "an idle Tasks connection loses access when its session expires", %{conn: conn} do
@@ -94,6 +94,6 @@ defmodule StrawberryWeb.TasksAuthTest do
     |> Repo.update!()
 
     {:ok, view, _html} = live(owner, "/admin/tasks")
-    assert_redirect(view, "/admin/login", 2_500)
+    assert_redirect(view, "https://my.matteing.com/tasks", 2_500)
   end
 end

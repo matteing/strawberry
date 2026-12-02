@@ -11,8 +11,7 @@ COPY apps/server/config/config.exs apps/server/config/prod.exs config/
 RUN mix deps.get --only prod && mix deps.compile
 COPY apps/server/lib lib
 COPY apps/server/priv priv
-COPY apps/server/assets assets
-RUN mix compile && mix assets.setup && mix assets.deploy
+RUN mix compile && mix phx.digest
 COPY apps/server/config/runtime.exs config/
 RUN mix release
 

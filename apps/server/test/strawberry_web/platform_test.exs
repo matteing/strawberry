@@ -69,50 +69,6 @@ defmodule StrawberryWeb.PlatformTest do
     assert response(head(bearer(conn, website), "/v1/music/snapshot"), 200) == ""
   end
 
-  test "login, key issuance, ownership, audit, and logout", %{
-    conn: conn,
-    user: user,
-    admin: admin
-  } do
-    assert redirected_to(get(conn, "/admin")) == "/admin/login"
-    assert html_response(get(conn, "/admin/login"), 200) =~ "Sign in"
-
-    login = post(conn, "/admin/login", %{username: "READER", password: @password})
-    assert redirected_to(login) == "/admin"
-    session_token = get_session(login, :session_token)
-
-    created =
-      login
-      |> recycle()
-      |> post("/admin/keys", %{grant: "mailbox/read_write", label: "Desk", lifetime: "90"})
-
-    html = html_response(created, 201)
-    [token] = Regex.run(~r/stb_[a-zA-Z0-9_-]{12}\.[a-zA-Z0-9_-]{43}/, html)
-    assert get_resp_header(created, "cache-control") == ["no-store"]
-    assert {:ok, %{key_id: id}} = Accounts.authenticate_key(token)
-    refute html_response(get(recycle(login), "/admin"), 200) =~ token
-    assert html_response(get(recycle(login), "/admin/apps/mailbox"), 200) =~ "API access"
-
-    forbidden =
-      post(recycle(login), "/admin/keys", %{grant: "music/website", label: "Site", lifetime: "90"})
-
-    assert html_response(forbidden, 403)
-
-    {:ok, {other_key, _}} = Accounts.create_key(admin, "mailbox", "read_write", "Other", "never")
-
-    assert response(post(recycle(login), "/admin/keys/#{other_key.id}/revoke"), 404) =~
-             "Key not found"
-
-    assert redirected_to(post(recycle(login), "/admin/keys/#{id}/revoke")) == "/admin"
-    assert json_response(get(bearer(conn, token), "/v1/apps/mailbox/access"), 401)
-
-    assert Repo.get_by!(KeyEvent, api_key_id: id, action: :created).actor_id == user.id
-    assert Repo.get_by!(KeyEvent, api_key_id: id, action: :revoked).actor_id == user.id
-
-    assert redirected_to(post(recycle(login), "/admin/logout")) == "/admin/login"
-    assert Accounts.session_user(session_token) == nil
-  end
-
   test "one key spans apps and loses only the grants removed by a role change", %{
     conn: conn,
     admin: admin
@@ -121,13 +77,13 @@ defmodule StrawberryWeb.PlatformTest do
     owner = Plug.Test.init_test_session(conn, %{session_token: session})
 
     created =
-      post(owner, "/admin/keys", %{
+      post(owner, "/admin/api/keys", %{
         scopes: ~w(music:public:read mailbox:write mailbox:write),
         label: "Device",
         lifetime: "90"
       })
 
-    [token] = Regex.run(~r/stb_[a-zA-Z0-9_-]{12}\.[a-zA-Z0-9_-]{43}/, html_response(created, 201))
+    %{"secret" => token} = json_response(created, 201)
 
     assert {:ok, %{scopes: ~w(mailbox:write music:public:read), key_id: id}} =
              Accounts.authenticate_key(token)
@@ -183,14 +139,14 @@ defmodule StrawberryWeb.PlatformTest do
     conn = %{conn | remote_ip: {10, 0, 0, 77}}
 
     for _ <- 1..8 do
-      assert html_response(
-               post(conn, "/admin/login", %{username: "unknown", password: @password}),
+      assert response(
+               post(conn, "/admin/api/session", %{username: "unknown", password: @password}),
                401
              )
     end
 
-    response = post(conn, "/admin/login", %{username: "unknown", password: @password})
-    assert html_response(response, 429)
+    response = post(conn, "/admin/api/session", %{username: "unknown", password: @password})
+    assert response(response, 429)
     assert [seconds] = get_resp_header(response, "retry-after")
     assert String.to_integer(seconds) > 0
   end

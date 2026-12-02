@@ -1,19 +1,13 @@
-defmodule StrawberryWeb.MusicAdminController do
+defmodule StrawberryWeb.BrowserMusicController do
   use StrawberryWeb, :controller
 
   alias Strawberry.Music
   alias Strawberry.Music.{Connection, Credentials}
 
-  plug :browser_actor
   plug :require_superuser
 
-  defp browser_actor(%{assigns: %{actor: %Strawberry.Accounts.User{} = user}} = conn, _),
-    do: conn |> assign(:current_user, user) |> put_resp_header("cache-control", "no-store")
-
-  defp browser_actor(conn, _), do: conn
-
   def settings(conn, _) do
-    account = Music.account(conn.assigns.current_user.id)
+    account = Music.account(conn.assigns.actor.id)
 
     json(conn, %{
       status: account.status,
@@ -33,33 +27,14 @@ defmodule StrawberryWeb.MusicAdminController do
   end
 
   def save_key(conn, params) do
-    case Connection.replace_signing_key(conn.assigns.current_user, params) do
+    case Connection.replace_signing_key(conn.assigns.actor, params) do
       {:ok, _} -> send_resp(conn, 204, "")
       {:error, reason} -> auth_error(conn, reason)
     end
   end
 
-  def index(conn, _params) do
-    conn
-    |> put_resp_header("referrer-policy", "strict-origin")
-    |> show()
-  end
-
-  def history(conn, params) do
-    case Music.history_page(Music.account(conn.assigns.current_user.id), params) do
-      {:ok, page} -> render(conn, :history, page: page)
-      {:error, :invalid_input} -> send_resp(conn, 422, "Invalid history cursor or limit")
-    end
-  end
-
-  def signing_key(conn, _params), do: show_signing_key(conn)
-
-  def begin_authorization(conn, _params) do
-    begin_attempt(conn, StrawberryWeb.Endpoint.url())
-  end
-
   defp begin_attempt(conn, origin) do
-    case Connection.begin_authorization(conn.assigns.current_user, origin) do
+    case Connection.begin_authorization(conn.assigns.actor, origin) do
       {:ok, attempt} -> json(conn, attempt)
       {:error, reason} -> auth_error(conn, reason)
     end
@@ -67,7 +42,7 @@ defmodule StrawberryWeb.MusicAdminController do
 
   def complete_authorization(conn, params) do
     case Connection.complete_authorization(
-           conn.assigns.current_user,
+           conn.assigns.actor,
            params["nonce"],
            params["music_user_token"]
          ) do
@@ -76,59 +51,10 @@ defmodule StrawberryWeb.MusicAdminController do
     end
   end
 
-  def replace_signing_key(conn, params) do
-    with {:ok, pem} <- read_key(params["signing_key"]),
-         {:ok, _account} <-
-           Connection.replace_signing_key(
-             conn.assigns.current_user,
-             Map.put(params, "signing_key", pem)
-           ) do
-      conn
-      |> put_flash(:info, "Apple verified the signing key.")
-      |> redirect(to: ~p"/admin/music/connection")
-    else
-      {:error, reason} ->
-        conn |> put_status(error_status(reason)) |> show_signing_key(message(reason))
-    end
-  end
-
-  defp require_superuser(%{assigns: %{current_user: %{role: :superuser}}} = conn, _opts), do: conn
+  defp require_superuser(%{assigns: %{actor: %{role: :superuser}}} = conn, _opts), do: conn
 
   defp require_superuser(conn, _opts) do
     conn |> send_resp(403, "Forbidden") |> halt()
-  end
-
-  defp read_key(%Plug.Upload{path: path}) do
-    case File.open(path, [:read, :binary], &IO.binread(&1, 8193)) do
-      {:ok, pem} when is_binary(pem) and byte_size(pem) in 1..8192 -> {:ok, pem}
-      _ -> {:error, :invalid_signing_key}
-    end
-  end
-
-  defp read_key(_upload), do: {:error, :invalid_signing_key}
-
-  defp show(conn) do
-    account = Music.account(conn.assigns.current_user.id)
-
-    render(conn, :index,
-      current_user: conn.assigns.current_user,
-      account: account,
-      encryption_ready: Credentials.configured?(),
-      decoder_checks: Music.DecoderCheck.all(),
-      playback: Music.current_playback(account),
-      recent: get_in(account.recent || %{}, ["tracks"]) || [],
-      error: nil,
-      flash: conn.assigns.flash
-    )
-  end
-
-  defp show_signing_key(conn, error \\ nil) do
-    render(conn, :signing_key,
-      current_user: conn.assigns.current_user,
-      account: Music.account(conn.assigns.current_user.id),
-      encryption_ready: Credentials.configured?(),
-      error: error
-    )
   end
 
   defp auth_error(conn, {:rate_limited, seconds} = reason) do

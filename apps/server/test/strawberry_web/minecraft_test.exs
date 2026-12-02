@@ -1,6 +1,5 @@
 defmodule StrawberryWeb.MinecraftTest do
   use StrawberryWeb.ConnCase
-  import Phoenix.LiveViewTest
   import Phoenix.ChannelTest, only: [subscribe_and_join: 2, assert_push: 2, assert_push: 3]
   alias Strawberry.{Accounts, Minecraft}
 
@@ -73,37 +72,23 @@ defmodule StrawberryWeb.MinecraftTest do
     assert Minecraft.LiveState.read(id) == latest
   end
 
-  test "backoffice provisions servers, rotates writers and issues scoped readers", ctx do
-    conn = signed_in(ctx.user)
-    {:ok, view, _} = live(conn, "/admin/minecraft")
-    view |> form("#create-server", name: "New world", lifetime: "30") |> render_submit()
-    assert has_element?(view, "#new-api-key", "writer-key:")
-    server = Enum.find(Minecraft.servers(ctx.user), &(&1.name == "New world"))
-    {:ok, detail, _} = live(conn, "/admin/minecraft/servers/#{server.id}")
-    refute has_element?(detail, "#new-api-key")
-    detail |> form("#issue-reader", label: "Desk", lifetime: "90") |> render_submit()
-    assert has_element?(detail, "#new-api-key", "stb_")
-    detail |> form("#rotate-writer", lifetime: "90") |> render_submit()
-    assert has_element?(detail, "#new-api-key", server.id)
-    assert has_element?(detail, "#server-keys", "Revoked")
-    assert :ok = Minecraft.publish(server.id, @fixture)
-    _ = :sys.get_state(detail.pid)
-    assert has_element?(detail, "#server-state", "live")
-    assert has_element?(view, "#servers-#{server.id}", "0/20 players")
-  end
-
   test "only owners manage servers and only bound keys can be issued", ctx do
     {:ok, regular} = Accounts.bootstrap_user(:regular, "mc-guest", "local-test-password")
     assert {:error, _} = Minecraft.create(regular, "Guest", "90")
     assert {:error, _} = Minecraft.rotate(regular, ctx.server, "never")
     assert {:error, _} = Accounts.create_key(ctx.user, "minecraft", "writer", "Loose", "30")
-    assert {:error, {:redirect, %{to: "/admin"}}} = live(signed_in(regular), "/admin/minecraft")
+    assert response(get(signed_in(regular), "/admin/api/minecraft/settings"), 403)
     {:ok, other} = Accounts.bootstrap_user(:superuser, "mc-other", "local-test-password")
     assert {:error, _} = Minecraft.issue_reader(other, ctx.server, "Desk", "90")
     assert {:error, _} = Minecraft.revoke_reader(other, ctx.server, ctx.key.id)
 
-    assert {:error, {:redirect, %{to: "/admin/minecraft"}}} =
-             live(signed_in(other), "/admin/minecraft/servers/#{ctx.server.id}")
+    assert response(
+             post(signed_in(other), "/admin/api/minecraft/servers/#{ctx.server.id}", %{
+               action: "rotate",
+               lifetime: "30"
+             }),
+             404
+           )
   end
 
   test "mixed keys keep state access bound across REST and channels", ctx do
@@ -193,8 +178,14 @@ defmodule StrawberryWeb.MinecraftTest do
       assert {:error, _} = Minecraft.update_address(ctx.user, ctx.server.id, invalid)
     end
 
-    {:ok, detail, _} = live(signed_in(ctx.user), "/admin/minecraft/servers/#{ctx.server.id}")
-    detail |> form("#join-address", join_address: "play.example.com:25566") |> render_submit()
+    assert response(
+             post(signed_in(ctx.user), "/admin/api/minecraft/servers/#{ctx.server.id}", %{
+               action: "address",
+               join_address: "play.example.com:25566"
+             }),
+             204
+           )
+
     assert :ok = Minecraft.publish(ctx.server.id, @fixture)
 
     assert %{

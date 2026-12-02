@@ -3,12 +3,12 @@ defmodule StrawberryWeb.PageHTML do
 
   def home(assigns) do
     ~H"""
-    <main class="shell flex min-h-svh items-center justify-center gap-3 py-8 sm:gap-5">
+    <main class="home">
       <div role="img" aria-label="A winking strawberry">
-        <.icon name="ink-berry" class="size-16 -rotate-6 text-berry sm:size-24" />
+        <img src={~p"/images/favicon.svg"} width="80" height="80" alt="" />
       </div>
-      <figure class="speech-bubble max-w-md rounded-3xl border border-panel-edge bg-blush px-5 py-4 text-berry shadow-panel sm:px-7 sm:py-5">
-        <blockquote cite={@quote.source} class="font-heading text-section leading-snug">
+      <figure>
+        <blockquote cite={@quote.source}>
           {@quote.text}
         </blockquote>
       </figure>
