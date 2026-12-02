@@ -1,0 +1,96 @@
+defmodule StrawberryWeb.KeyHTML do
+  use StrawberryWeb, :html
+
+  alias Strawberry.Apps
+
+  def index(assigns) do
+    ~H"""
+    <Layouts.app current_user={@current_user} flash={%{}} active="keys">
+      <.header>API keys</.header>
+      <.panel :if={@secret} title="Your new key">
+        <div class="space-y-2 py-4">
+          <p>Copy your new key now. It is shown once.</p>
+          <code id="new-api-key" class="block select-all break-all">{@secret}</code>
+          <.button variant="secondary" type="button" data-copy-key>Copy key</.button>
+          <span class="meta" role="status" data-copy-status></span>
+        </div>
+      </.panel>
+      <.panel title="Your device keys">
+        <p :if={@keys == []} class="py-4">You haven’t created any keys yet.</p>
+        <ul :if={@keys != []}>
+          <li :for={key <- @keys} id={"key-#{key.id}"} class="row">
+            <div>
+              <strong>{key.label}</strong>
+              <p>{access_label(key.scopes, @apps)}</p>
+              <p class="meta"><code>stb_{key.prefix}…</code> · {key_status(key)}</p>
+            </div>
+            <details :if={is_nil(key.revoked_at)} class="max-w-full">
+              <summary class="quiet">Revoke<span class="sr-only">{key.label}</span></summary>
+              <.form
+                for={to_form(%{})}
+                id={"revoke-#{key.id}"}
+                action={~p"/admin/keys/#{key.id}/revoke"}
+                class="stack pb-2"
+              >
+                <p>
+                  Revoking <strong>{key.label}</strong>
+                  will stop API requests and disconnect devices using this key.
+                </p>
+                <.button variant="secondary">Revoke {key.label}</.button>
+              </.form>
+            </details>
+          </li>
+        </ul>
+      </.panel>
+      <.panel title="Create a key">
+        <p :if={@error} class="notice" role="alert">{@error}</p>
+        <.form :let={form} for={to_form(%{})} id="new-key" action={~p"/admin/keys"} class="stack py-4">
+          <.input id="key-label" field={form[:label]} label="Device name" maxlength="80" required />
+          <.input
+            id="key-preset"
+            type="select"
+            name="grant"
+            label="App and access"
+            options={grant_options(@current_user, @apps)}
+            value={nil}
+            required
+          />
+          <.input
+            id="key-lifetime"
+            type="select"
+            name="lifetime"
+            label="Expires"
+            options={[{"In 90 days", "90"}, {"In 30 days", "30"}, {"Never", "never"}]}
+            value="90"
+          />
+          <.button>Create key</.button>
+        </.form>
+      </.panel>
+    </Layouts.app>
+    """
+  end
+
+  defp grant_options(user, apps) do
+    for app <- apps,
+        presets = Apps.presets(user, app),
+        presets != [],
+        do: {app.name, Enum.map(presets, fn {id, label, _} -> {label, "#{app.id}/#{id}"} end)}
+  end
+
+  defp access_label(scopes, apps) do
+    Enum.find_value(apps, Enum.join(scopes, ", "), fn app ->
+      Enum.find_value(app.presets, fn {_id, label, preset_scopes} ->
+        if Enum.sort(scopes) == Enum.sort(preset_scopes), do: "#{app.name} · #{label}"
+      end)
+    end)
+  end
+
+  defp key_status(%{revoked_at: time}) when not is_nil(time), do: "Revoked"
+  defp key_status(%{expires_at: nil}), do: "No expiry"
+
+  defp key_status(%{expires_at: time}) do
+    if DateTime.compare(time, DateTime.utc_now()) == :gt,
+      do: "Expires #{Calendar.strftime(time, "%b %d, %Y")} (UTC)",
+      else: "Expired"
+  end
+end

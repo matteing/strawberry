@@ -1,0 +1,51 @@
+<Layouts.app current_user={@current_user} flash={%{}} active="mailbox">
+  <.mailbox_header folder="phrases" user={@current_user} />
+  <p :if={@error} class="notice" role="alert">{@error}</p>
+  <.panel title="Add a phrase">
+    <.form
+      :let={form}
+      for={to_form(%{})}
+      id="new-phrase"
+      action={~p"/admin/mailbox/phrases"}
+      class="stack py-4"
+    >
+      <.input field={form[:text]} id="phrase-text" label="Phrase" required maxlength="120" />
+      <.button>Add phrase</.button>
+    </.form>
+  </.panel>
+  <.panel title="Phrase catalog">
+    <ul class="divide-y divide-seam">
+      <li :for={phrase <- @phrases} class="row" id={"phrase-#{phrase.id}"}>
+        <div :if={phrase.retired_at}>
+          <strong>{phrase.text}</strong>
+          <p class="meta">Retired</p>
+        </div>
+        <.form
+          :let={form}
+          :if={is_nil(phrase.retired_at)}
+          for={to_form(%{"text" => phrase.text})}
+          id={"edit-#{phrase.id}"}
+          action={~p"/admin/mailbox/phrases/#{phrase.id}"}
+          class="stack"
+        >
+          <.input
+            field={form[:text]}
+            id={"text-#{phrase.id}"}
+            label="Phrase"
+            required
+            maxlength="120"
+          />
+          <.button variant="secondary">Save</.button>
+        </.form>
+        <.form
+          :if={is_nil(phrase.retired_at)}
+          for={to_form(%{})}
+          id={"retire-#{phrase.id}"}
+          action={~p"/admin/mailbox/phrases/#{phrase.id}/retire"}
+        >
+          <.button variant="secondary">Retire</.button>
+        </.form>
+      </li>
+    </ul>
+  </.panel>
+</Layouts.app>

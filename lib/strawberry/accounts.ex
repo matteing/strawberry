@@ -1,0 +1,181 @@
+defmodule Strawberry.Accounts do
+  import Ecto.Query
+
+  alias Strawberry.{Apps, Repo}
+  alias Strawberry.Accounts.{ApiKey, KeyEvent, Session, User}
+
+  def bootstrap_user(role, username, password) when role in [:superuser, :regular] do
+    %User{role: role}
+    |> User.credentials(username, password)
+    |> Repo.insert()
+  end
+
+  def authenticate_user(username, password)
+      when is_binary(username) and byte_size(username) <= 64 and is_binary(password) and
+             byte_size(password) <= 72 do
+    username = String.downcase(String.trim(username))
+
+    case Repo.get_by(User, username: username, enabled: true) do
+      %User{} = user ->
+        if Bcrypt.verify_pass(password, user.password_hash), do: {:ok, user}, else: :error
+
+      nil ->
+        Bcrypt.no_user_verify()
+    end
+  end
+
+  def authenticate_user(_, _), do: :error
+
+  def create_session(%User{id: user_id}) do
+    token = random_token(32)
+
+    %Session{user_id: user_id, digest: digest(token), expires_at: DateTime.add(now(), 12, :hour)}
+    |> Repo.insert!()
+
+    token
+  end
+
+  def session_user(token) when is_binary(token) do
+    current_time = now()
+    token_digest = digest(token)
+
+    Repo.one(
+      from session in Session,
+        join: user in assoc(session, :user),
+        where:
+          session.digest == ^token_digest and session.expires_at > ^current_time and user.enabled,
+        select: user
+    )
+  end
+
+  def session_user(_), do: nil
+
+  def delete_session(token) when is_binary(token) do
+    Repo.delete_all(from session in Session, where: session.digest == ^digest(token))
+    :ok
+  end
+
+  def delete_session(_), do: :ok
+
+  def list_keys(%User{id: user_id}) do
+    Repo.all(
+      from key in ApiKey,
+        where: key.user_id == ^user_id,
+        order_by: [desc: key.inserted_at, desc: key.id]
+    )
+  end
+
+  def create_key(%User{id: user_id}, app_id, preset, label, lifetime) do
+    with %User{} = user <- Repo.get_by(User, id: user_id, enabled: true),
+         %{presets: _} = app <- Apps.fetch(app_id),
+         {_, _, scopes} <- List.keyfind(Apps.presets(user, app), preset, 0),
+         {:ok, expires_at} <- key_expiry(lifetime) do
+      prefix = random_token(9)
+      token = "stb_#{prefix}.#{random_token(32)}"
+
+      key = %ApiKey{
+        user_id: user.id,
+        prefix: prefix,
+        digest: digest(token),
+        scopes: scopes,
+        expires_at: expires_at
+      }
+
+      Repo.transact(fn ->
+        with {:ok, key} <- Repo.insert(ApiKey.changeset(key, label)),
+             {:ok, _event} <- audit_key(key, user, :created) do
+          {:ok, {key, token}}
+        end
+      end)
+    else
+      {:error, :invalid_expiry} = error -> error
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  def revoke_key(%User{id: user_id} = user, id) do
+    with {:ok, id} <- Ecto.UUID.cast(id),
+         {:ok, key} <-
+           Repo.transact(fn ->
+             query =
+               from key in ApiKey,
+                 where: key.id == ^id and key.user_id == ^user_id,
+                 lock: "FOR UPDATE"
+
+             case Repo.one(query) do
+               nil ->
+                 {:error, :not_found}
+
+               %ApiKey{revoked_at: nil} = key ->
+                 with {:ok, key} <- Repo.update(Ecto.Changeset.change(key, revoked_at: now())),
+                      {:ok, _event} <- audit_key(key, user, :revoked) do
+                   {:ok, key}
+                 end
+
+               key ->
+                 {:ok, key}
+             end
+           end) do
+      StrawberryWeb.Endpoint.broadcast(socket_id(key.id), "disconnect", %{})
+      :ok
+    else
+      :error -> {:error, :not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  def authenticate_key(<<"stb_", prefix::binary-size(12), ".", secret::binary-size(43)>> = token) do
+    with {:ok, _} <- Base.url_decode64(prefix, padding: false),
+         {:ok, _} <- Base.url_decode64(secret, padding: false),
+         {%ApiKey{} = key, user} <- active_key(from key in ApiKey, where: key.prefix == ^prefix),
+         true <- Plug.Crypto.secure_compare(key.digest, digest(token)) do
+      {:ok, actor(key, user)}
+    else
+      _ -> :error
+    end
+  end
+
+  def authenticate_key(_), do: :error
+
+  def refresh_key(key_id) do
+    case active_key(from key in ApiKey, where: key.id == ^key_id) do
+      {key, user} -> {:ok, actor(key, user)}
+      nil -> :error
+    end
+  end
+
+  def socket_id(key_id), do: "api_key:#{key_id}"
+
+  defp active_key(query) do
+    current_time = now()
+
+    Repo.one(
+      from key in query,
+        join: user in assoc(key, :user),
+        where:
+          is_nil(key.revoked_at) and (is_nil(key.expires_at) or key.expires_at > ^current_time) and
+            user.enabled,
+        select: {key, user}
+    )
+  end
+
+  defp actor(key, user) do
+    allowed = Apps.grantable_scopes(user)
+    %{user_id: user.id, key_id: key.id, scopes: Enum.filter(key.scopes, &(&1 in allowed))}
+  end
+
+  defp audit_key(key, user, action) do
+    Repo.insert(%KeyEvent{api_key_id: key.id, actor_id: user.id, action: action})
+  end
+
+  defp key_expiry("never"), do: {:ok, nil}
+  defp key_expiry("30"), do: {:ok, DateTime.add(now(), 30, :day)}
+  defp key_expiry("90"), do: {:ok, DateTime.add(now(), 90, :day)}
+  defp key_expiry(_), do: {:error, :invalid_expiry}
+
+  defp now, do: DateTime.utc_now(:second)
+  defp digest(token), do: :crypto.hash(:sha256, token)
+
+  defp random_token(bytes),
+    do: Base.url_encode64(:crypto.strong_rand_bytes(bytes), padding: false)
+end

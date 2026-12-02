@@ -1,0 +1,61 @@
+defmodule StrawberryWeb.Router do
+  use StrawberryWeb, :router
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {StrawberryWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers
+  end
+
+  pipeline :backoffice do
+    plug StrawberryWeb.BackofficeAuth
+  end
+
+  scope "/", StrawberryWeb do
+    pipe_through :browser
+
+    get "/", SessionController, :new
+    get "/admin/login", SessionController, :new
+    post "/admin/login", SessionController, :create
+    post "/admin/logout", SessionController, :delete
+  end
+
+  scope "/admin", StrawberryWeb do
+    pipe_through [:browser, :backoffice]
+
+    get "/", KeyController, :index
+    post "/keys", KeyController, :create
+    post "/keys/:id/revoke", KeyController, :revoke
+
+    get "/mailbox", MailboxAdminController, :index
+    post "/mailbox/messages/:id/read", MailboxAdminController, :read
+    get "/mailbox/phrases", MailboxAdminController, :phrases
+    post "/mailbox/phrases", MailboxAdminController, :create_phrase
+    post "/mailbox/phrases/:id", MailboxAdminController, :update_phrase
+    post "/mailbox/phrases/:id/retire", MailboxAdminController, :retire_phrase
+
+    get "/music/connection", MusicAdminController, :index
+    post "/music/connection/begin", MusicAdminController, :begin_authorization
+    post "/music/connection/complete", MusicAdminController, :complete_authorization
+    get "/music/connection/signing-key", MusicAdminController, :signing_key
+    post "/music/connection/signing-key", MusicAdminController, :replace_signing_key
+
+    live_session :backoffice, on_mount: StrawberryWeb.BackofficeAuth do
+      live "/apps/:app", AppLive
+    end
+  end
+
+  scope "/v1", StrawberryWeb do
+    get "/apps/:app/access", AppAccessController, :read
+    post "/apps/:app/access", AppAccessController, :write
+    get "/mailbox/recipients", MailboxController, :recipients
+    get "/mailbox/phrases", MailboxController, :phrases
+    get "/mailbox/messages", MailboxController, :index
+    post "/mailbox/messages", MailboxController, :create
+    put "/mailbox/messages/:id/read", MailboxController, :read
+    match :*, "/*path", AppAccessController, :missing
+  end
+end

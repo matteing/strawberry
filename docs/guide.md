@@ -1,0 +1,103 @@
+# Strawberry guide
+
+## Run locally
+
+Use Elixir 1.18, Erlang/OTP 28, and PostgreSQL. Local development and tests default to PostgreSQL at `127.0.0.1:5432` with user and password `postgres`. Override with `STRAWBERRY_PGHOST`, `STRAWBERRY_PGPORT`, `STRAWBERRY_PGUSER`, and `STRAWBERRY_PGPASSWORD`.
+
+```sh
+mix setup
+mix phx.server
+```
+
+Bootstrap the two accounts from a trusted shell. The setup command reads `STRAWBERRY_ADMIN_USERNAME`, `STRAWBERRY_ADMIN_PASSWORD`, `STRAWBERRY_USER_USERNAME`, and `STRAWBERRY_USER_PASSWORD` from the environment. Use distinct usernames and passwords of at least 12 characters and at most 72 bytes. Load the initial passwords privately before running the command.
+
+```sh
+mix run --no-start -e 'Strawberry.Release.bootstrap()'
+```
+
+Open `http://localhost:4000/admin` to sign in and create a key. Copy the secret when it appears. Strawberry stores only a digest and records creation and revocation as audit events. The regular user has access to Mailbox and their own keys. The superuser can also issue Music keys and the Music website credential.
+
+## Run the HTTP examples
+
+Install [Hurl](https://hurl.dev/docs/installation.html) and start Strawberry with `mix phx.server`. With the two local accounts bootstrapped, create three Mailbox keys in the backoffice:
+
+| Name in Hurl | Owner | Access |
+| --- | --- | --- |
+| `mailbox_sender_key` | Sender | Read and write |
+| `mailbox_write_key` | Same sender | Write only |
+| `mailbox_recipient_key` | Other account | Read and write |
+
+Pass the values through the respective `HURL_SECRET_` environment variables, such as `HURL_SECRET_mailbox_sender_key`. Alternatively, put the three names and values in a private `.env.hurl` file using one `name=value` per line. Git ignores that filename. In either case, use keys issued for the local database.
+
+```sh
+hurl --test --variable base_url=http://localhost:4000 test/http/*.hurl
+```
+
+For the file option, add `--secrets-file .env.hurl`. The delivery example chooses the other enabled account and an active phrase, sends a fresh local message, and records display. Use the two-account local database so recipient discovery matches the key you supply. Run individual files by name when you only need one scenario.
+
+Use [OpenAPI](../openapi.json) to look up schemas and status codes. Add an executable example in [test/http](../test/http) alongside each new API flow.
+
+## Use Mailbox
+
+The backoffice has **Inbox** and **Sent** tabs. Both users manage their device keys under **API keys**. The superuser manages the shared phrase catalog under **Mailbox → Phrases**. Editing or retiring a phrase preserves the wording of messages already sent.
+
+A device uses `GET /v1/mailbox/recipients` and `GET /v1/mailbox/phrases` to fill its pickers. Use a new `client_message_id` for each new send and reuse it on retry. Listing the inbox leaves the message unread. Send `PUT /v1/mailbox/messages/{id}/read` after the full phrase appears. Retries return the same `read_at`.
+
+Run one Strawberry server per local database so Oban workers and WebSocket connections share the same PubSub node. For realtime updates, connect with Phoenix’s `Socket` and `authToken`. The recipients response includes `self_id`.
+
+```javascript
+import { Socket } from "phoenix"
+
+const socket = new Socket("/socket", { authToken: strawberryKey })
+const mailbox = socket.channel(`mailbox:${selfId}`)
+mailbox.on("message_sent", refreshMailbox)
+mailbox.on("message_read", refreshMailbox)
+socket.connect()
+mailbox.join().receive("ok", refreshMailbox)
+```
+
+Each event contains a `message_id`. Use events to refresh inbox or sent state over REST. Serialize refreshes, and run another refresh if an event arrives while the current fetch is in progress. Fetch again after joining on reconnect. This covers missed or duplicate events and keeps fetching separate from display acknowledgment. Only the account owner’s read-capable key can join its topic. Revoking the key disconnects its active sockets.
+
+## Add an app
+
+Register the app and its scope presets in `Strawberry.Apps`. Use explicit route scopes in `StrawberryWeb.Router`, put business rules in the app context, and put migrations in `priv/repo/migrations`. The shared layout uses the app registry to show the current user’s available apps.
+
+## Connect Apple Music
+
+Strawberry supports one publishing account. Configure `MUSIC_ENCRYPTION_KEYS` as a server secret before connecting it. The value is a JSON object mapping key versions to Base64-encoded 32-byte keys. Generate the initial value privately:
+
+```sh
+printf '{"1":"%s"}\n' "$(openssl rand -base64 32)"
+```
+
+Keep the keyring with your backup credentials. The highest version encrypts new values. Keep older versions available while any stored credential or backup still uses them.
+
+1. Sign in as the Strawberry superuser. Open **Music → Add a signing key**.
+2. Enter the Apple Developer Team ID and Key ID, upload the MusicKit `.p8` file, and confirm your Strawberry password. Strawberry checks the key with Apple before activating it.
+3. On **Music → Connection**, choose **Connect Apple Music** and complete Apple’s consent flow. Use the account whose listening history you want to publish. A successful connection schedules the first Oban poll.
+4. If Apple revokes the grant, return to this screen and choose **Reconnect Apple Music**. Use **Clear Apple sign-in** if MusicKit keeps returning a rejected grant. Replace the `.p8` separately if Apple rejects the signing key.
+
+Use the configured endpoint origin for the browser flow. In production, serve the backoffice over HTTPS at `PHX_HOST`. Keep a single Strawberry process group running the poll queue and Oban cron. `MUSIC_POLL_INTERVAL_SECONDS` defaults to 15 and accepts 1 to 30 seconds.
+
+The Music screen shows poll health, the estimated current track while fresh, and the 25 most recent observed listens. PostgreSQL keeps all observed listens. The first successful snapshot after a restart or outage establishes a baseline. Only subsequent changes to the leading track create a listening record. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
+
+## Release options
+
+Supply `DATABASE_URL` and `SECRET_KEY_BASE` securely. Set `PHX_HOST` to your hostname, `PORT` to the internal HTTP port, and `PHX_SERVER=true` on the web process. Production assumes a trusted HTTPS proxy. Rate limits are per running node and use the remote network peer for IP buckets. When deploying behind a proxy, configure trusted client IP handling for that deployment.
+
+```sh
+MIX_ENV=prod mix assets.deploy
+MIX_ENV=prod mix release
+_build/prod/rel/strawberry/bin/strawberry eval 'Strawberry.Release.migrate()'
+_build/prod/rel/strawberry/bin/strawberry eval 'Strawberry.Release.bootstrap()'
+```
+
+Run bootstrap once with the initial username and password variables present. Remove them from the bootstrap process environment afterward. Start the release after migration.
+
+## Verify
+
+```sh
+mix precommit
+```
+
+The checks cover formatting, compilation warnings, and integration tests against PostgreSQL. Keep authorization and transaction boundaries visible in review, and extract helpers when they clarify the decision they own.

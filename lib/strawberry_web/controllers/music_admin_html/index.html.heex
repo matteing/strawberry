@@ -1,0 +1,110 @@
+<Layouts.app current_user={@current_user} flash={@flash} active="music">
+  <.header>Music</.header>
+  <p :if={@flash["info"]} class="rounded-control bg-leaf-light px-4 py-3 text-leaf" role="status">
+    {@flash["info"]}
+  </p>
+  <p :if={@error} class="notice" role="alert">{@error}</p>
+  <p :if={!@encryption_ready} class="notice" role="status">
+    Set MUSIC_ENCRYPTION_KEYS on the server to enable Apple Music.
+  </p>
+
+  <.panel title="Apple Music" aria-label="Apple Music connection">
+    <:actions>
+      <span class={[
+        "rounded-control px-2 py-1 text-caption",
+        if(@account.status in [:healthy, :scheduled],
+          do: "bg-leaf-light text-leaf",
+          else: "bg-honey-light text-honey"
+        )
+      ]}>
+        {status_label(@account.status)}
+      </span>
+    </:actions>
+    <div class="space-y-2 py-3">
+      <p :if={message = status_message(@account.status)}>{message}</p>
+      <div
+        :if={@encryption_ready and @account.signing_key}
+        id="music-authorization"
+        data-begin={~p"/admin/music/connection/begin"}
+        data-complete={~p"/admin/music/connection/complete"}
+      >
+        <div class="flex flex-wrap gap-2">
+          <.button type="button" data-connect disabled>{if(@account.verified_at,
+            do: "Reconnect Apple Music",
+            else: "Connect Apple Music"
+          )}</.button>
+          <.button type="button" variant="secondary" data-reset disabled>Clear Apple sign-in</.button>
+        </div>
+        <p data-status class="meta mt-2 empty:hidden" aria-live="polite">
+          Preparing Apple Music…
+        </p>
+      </div>
+      <.link :if={@encryption_ready} class="quiet" href={~p"/admin/music/connection/signing-key"}>
+        {if(@account.signing_key, do: "Replace signing key", else: "Add a signing key")}
+      </.link>
+    </div>
+    <dl class="border-t border-seam">
+      <div class="row">
+        <dt>Last successful poll</dt><dd class="meta">{time(@account.last_success_at)}</dd>
+      </div>
+    </dl>
+    <details>
+      <summary class="quiet">Connection details</summary>
+      <dl class="pb-3">
+        <div class="row">
+          <dt>Last verified</dt><dd class="meta">{time(@account.verified_at)}</dd>
+        </div>
+        <div class="row">
+          <dt>Last poll attempt</dt><dd class="meta">{time(@account.last_attempt_at)}</dd>
+        </div>
+        <div :if={@account.next_due_at} class="row">
+          <dt>Next poll due</dt><dd class="meta">{time(@account.next_due_at)}</dd>
+        </div>
+        <div :if={@account.last_error} class="row">
+          <dt>Last error</dt><dd class="meta"><code>{@account.last_error}</code></dd>
+        </div>
+      </dl>
+    </details>
+  </.panel>
+
+  <.panel
+    :if={@playback}
+    title="Playback"
+    data-playback-start={DateTime.to_iso8601(@playback.estimated_started_at)}
+    data-playback-expires={DateTime.to_iso8601(@playback.expires_at)}
+  >
+    <div class="row">
+      <div>
+        <strong>{@playback.track["name"]}</strong><p class="meta">{@playback.track["artist"]}</p>
+      </div>
+      <p class="meta">
+        Estimated · <span data-position>{position(@playback.estimated_started_at)}</span>
+      </p>
+    </div>
+  </.panel>
+  <.panel title="Recent listens">
+    <p :if={@recent == []} class="py-4">No recent listens yet.</p>
+    <ul :if={@recent != []}>
+      <li :for={track <- @recent} class="row">
+        <div>
+          <strong>{track["name"]}</strong><p class="meta">{track["artist"]}</p>
+        </div>
+      </li>
+    </ul>
+    <details :if={@history != []}>
+      <summary class="quiet">Observed listening history</summary>
+      <ul>
+        <li :for={listen <- @history} id={"listen-#{listen.id}"} class="row">
+          <div>
+            <strong>{listen.track.metadata["name"]}</strong><p class="meta">
+              {listen.track.metadata["artist"]}
+            </p>
+          </div>
+          <time class="meta" datetime={DateTime.to_iso8601(listen.observed_at)}>{time(
+            listen.observed_at
+          )}</time>
+        </li>
+      </ul>
+    </details>
+  </.panel>
+</Layouts.app>
