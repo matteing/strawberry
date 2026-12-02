@@ -20,9 +20,8 @@ defmodule StrawberryWeb.AppLive do
       <.header>{@app.name}</.header>
       <.panel title="API access">
         <div class="space-y-2 py-4">
-          <p>Use an API key to verify this app’s REST and socket permissions.</p>
-          <p><code>GET /v1/apps/{@app.id}/access</code></p>
-          <p><code>POST /v1/apps/{@app.id}/access</code></p>
+          <p>Use an API key to discover the REST operations available to this key.</p>
+          <p><code>GET /v1/apps/{@app.id}/capabilities</code></p>
           <p><code>app:{@app.id}</code> socket topic</p>
           <.link href={~p"/admin"}>Manage API keys</.link>
         </div>

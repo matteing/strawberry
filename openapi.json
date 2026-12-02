@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Strawberry REST API",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "Scoped REST endpoints for Strawberry, Mailbox, Music, and Minecraft."
   },
   "servers": [
@@ -63,22 +63,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -101,22 +86,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -127,8 +97,15 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
-        }
+        },
+        "deprecated": true
       },
       "post": {
         "operationId": "checkWriteAccess",
@@ -168,22 +145,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -216,22 +178,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -242,8 +189,15 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/v1/mailbox/recipients": {
@@ -278,22 +232,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -306,22 +245,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -332,6 +256,12 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -363,22 +293,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -391,22 +306,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -417,6 +317,12 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -490,22 +396,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -518,22 +409,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -544,6 +420,12 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       },
@@ -569,6 +451,16 @@
                   "$ref": "#/components/schemas/MailboxSendReceipt"
                 }
               }
+            },
+            "headers": {
+              "Location": {
+                "required": true,
+                "description": "Member URI. Retrieving it also requires mailbox:read.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                }
+              }
             }
           },
           "200": {
@@ -579,17 +471,20 @@
                   "$ref": "#/components/schemas/MailboxSendReceipt"
                 }
               }
-            }
-          },
-          "400": {
-            "description": "Malformed request body",
-            "content": {
-              "application/json": {
+            },
+            "headers": {
+              "Location": {
+                "required": true,
+                "description": "Member URI. Retrieving it also requires mailbox:read.",
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "type": "string",
+                  "format": "uri-reference"
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
           },
           "409": {
             "description": "Client message ID reused with a different recipient or phrase",
@@ -602,32 +497,10 @@
             }
           },
           "422": {
-            "description": "Invalid IDs, unknown recipient, or unavailable phrase",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http422"
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -640,22 +513,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -666,6 +524,15 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
           }
         }
       }
@@ -707,22 +574,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -735,22 +587,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "500": {
             "description": "Unexpected error",
@@ -761,6 +598,12 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -782,14 +625,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -802,24 +638,13 @@
             }
           },
           "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "503": {
-            "description": "Storage unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -841,14 +666,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -861,24 +679,13 @@
             }
           },
           "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "503": {
-            "description": "Storage unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -919,14 +726,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -949,24 +749,13 @@
             }
           },
           "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "503": {
-            "description": "Storage unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -988,14 +777,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -1008,24 +790,13 @@
             }
           },
           "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "503": {
-            "description": "Storage unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -1108,14 +879,7 @@
             }
           },
           "401": {
-            "description": "Invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -1138,14 +902,13 @@
             }
           },
           "503": {
-            "description": "Apple artwork temporarily unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http503"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -1168,22 +931,7 @@
         "description": "Requires minecraft:read bound to this server.",
         "responses": {
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -1196,22 +944,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "200": {
             "description": "Current state",
@@ -1222,31 +955,22 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       },
       "put": {
         "operationId": "publishMinecraftState",
         "summary": "Publish a server snapshot",
-        "description": "Requires minecraft:write bound to this server.",
+        "description": "Compatibility for earlier publishers. Ignored after the first ordered report for this server.",
         "responses": {
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -1259,35 +983,25 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http429"
           },
           "204": {
             "description": "Snapshot accepted"
           },
           "422": {
-            "description": "Invalid snapshot",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
           }
         },
         "requestBody": {
@@ -1299,7 +1013,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/v1/minecraft/servers": {
@@ -1330,22 +1045,7 @@
             }
           },
           "401": {
-            "description": "Missing or invalid token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string",
-                  "example": "Bearer"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Http401"
           },
           "403": {
             "description": "Insufficient scope",
@@ -1358,22 +1058,255 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded",
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          }
+        }
+      }
+    },
+    "/v1/apps/{app}/capabilities": {
+      "parameters": [
+        {
+          "name": "app",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "mailbox",
+              "music",
+              "minecraft"
+            ]
+          }
+        }
+      ],
+      "get": {
+        "summary": "List effective REST operations for this app and key",
+        "responses": {
+          "200": {
+            "description": "List effective REST operations for this app and key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "app",
+                    "operations",
+                    "server_id"
+                  ],
+                  "properties": {
+                    "app": {
+                      "type": "string"
+                    },
+                    "operations": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "read",
+                          "write",
+                          "snapshot",
+                          "current",
+                          "recent",
+                          "artwork",
+                          "history",
+                          "ticket",
+                          "recipients",
+                          "phrases",
+                          "show",
+                          "send",
+                          "mark_read"
+                        ]
+                      }
+                    },
+                    "server_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          }
+        },
+        "description": "Known apps return an empty operations array when no operation is available. Minecraft list means the owned directory, read means bound server state, and write means publish reports. The server_id applies to bound Minecraft keys."
+      }
+    },
+    "/v1/minecraft/servers/{id}/reports": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "createMinecraftReport",
+        "summary": "Submit an ordered server observation",
+        "description": "Requires the bound writer. The (generation, sequence) pair identifies a sample. Higher generations supersede older publishers. Duplicate or older pairs are acknowledged without changing freshness, revision, or the snapshot.",
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "description": "Insufficient scope",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            },
-            "headers": {
-              "Retry-After": {
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "204": {
+            "description": "Snapshot accepted"
+          },
+          "422": {
+            "$ref": "#/components/responses/Http422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "415": {
+            "$ref": "#/components/responses/Http415"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinecraftReport"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/music/snapshot": {
+      "get": {
+        "summary": "Read current playback and recent tracks at one revision",
+        "responses": {
+          "200": {
+            "description": "Read current playback and recent tracks at one revision",
+            "content": {
+              "application/json": {
                 "schema": {
-                  "type": "integer",
-                  "minimum": 1
+                  "type": "object",
+                  "required": [
+                    "current",
+                    "recent"
+                  ],
+                  "properties": {
+                    "current": {
+                      "$ref": "#/components/schemas/MusicCurrent"
+                    },
+                    "recent": {
+                      "$ref": "#/components/schemas/MusicRecent"
+                    }
+                  }
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
+          }
+        }
+      }
+    },
+    "/v1/mailbox/messages/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read one message as its sender or recipient",
+        "responses": {
+          "200": {
+            "description": "Read one message as its sender or recipient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxMessage"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "405": {
+            "$ref": "#/components/responses/Http405"
           }
         }
       }
@@ -1955,6 +1888,147 @@
               "integer",
               "null"
             ]
+          }
+        }
+      },
+      "MinecraftReport": {
+        "type": "object",
+        "required": [
+          "generation",
+          "sequence",
+          "snapshot"
+        ],
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/MinecraftSnapshot"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Http400": {
+        "description": "Malformed JSON",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Http401": {
+        "description": "Missing or invalid bearer credential",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string",
+              "example": "Bearer"
+            }
+          }
+        }
+      },
+      "Http403": {
+        "description": "Insufficient permission",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Http404": {
+        "description": "Resource not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Http405": {
+        "description": "Method unavailable for this resource",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "headers": {
+          "Allow": {
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Http415": {
+        "description": "Expected application/json",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Http422": {
+        "description": "Invalid input",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Http429": {
+        "description": "Rate limit exceeded",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "Http503": {
+        "description": "Service unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
           }
         }
       }

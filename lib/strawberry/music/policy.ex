@@ -8,7 +8,7 @@ defmodule Strawberry.Music.Policy do
     do: "music:read" in scopes
 
   def allowed?({:rest, action}, %{scopes: scopes})
-      when action in [:current, :recent, :artwork, :ticket] and is_list(scopes),
+      when action in [:snapshot, :current, :recent, :artwork, :ticket] and is_list(scopes),
       do: public_read?(scopes)
 
   def allowed?(operation, %{scopes: scopes})

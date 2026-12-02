@@ -59,6 +59,14 @@ defmodule StrawberryWeb.PlatformTest do
     assert json_response(get(bearer(conn, website), "/v1/apps/mailbox/access"), 403)
     assert json_response(get(bearer(conn, website), "/v1/apps/missing/access"), 404)
     assert json_response(get(bearer(conn, website), "/v1/unknown"), 404)
+
+    assert %{"operations" => ["send"]} =
+             json_response(get(bearer(conn, write_only), "/v1/apps/mailbox/capabilities"), 200)
+
+    wrong = delete(bearer(conn, website), "/%761/mailbox/messages")
+    assert json_response(wrong, 405)["code"] == "method_not_allowed"
+    assert get_resp_header(wrong, "allow") == ["HEAD, GET, POST"]
+    assert response(head(bearer(conn, website), "/v1/music/snapshot"), 200) == ""
   end
 
   test "login, key issuance, ownership, audit, and logout", %{

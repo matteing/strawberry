@@ -50,6 +50,29 @@ defmodule StrawberryWeb.MinecraftTest do
     assert response(get(api(ctx.reader), path), 401)
   end
 
+  test "ordered reports tolerate retries, delayed publishers and stale recovery", ctx do
+    id = ctx.server.id
+    path = "/v1/minecraft/servers/#{id}/reports"
+    first = %{"generation" => 120, "sequence" => 8, "snapshot" => @fixture}
+    submit = fn report -> post(api(ctx.writer), path, Jason.encode!(report)) end
+    assert response(post(api(ctx.reader), path, first), 403)
+    assert response(submit.(%{first | "sequence" => 0}), 422)
+    StrawberryWeb.Endpoint.subscribe(Minecraft.LiveState.topic(id))
+    assert response(submit.(first), 204)
+    assert_receive %Phoenix.Socket.Broadcast{event: "snapshot"}
+    assert_receive %Phoenix.Socket.Broadcast{event: "stale"}, 4000
+    stale = Minecraft.LiveState.read(id)
+    assert response(submit.(first), 204)
+    assert Minecraft.LiveState.read(id) == stale
+    assert response(submit.(%{first | "sequence" => 9}), 204)
+    assert %{status: "live"} = Minecraft.LiveState.read(id)
+    assert response(submit.(%{first | "generation" => 121, "sequence" => 1}), 204)
+    latest = Minecraft.LiveState.read(id)
+    assert response(submit.(%{first | "sequence" => 900}), 204)
+    assert response(put(api(ctx.writer), "/v1/minecraft/servers/#{id}/state", @fixture), 204)
+    assert Minecraft.LiveState.read(id) == latest
+  end
+
   test "backoffice provisions servers, rotates writers and issues scoped readers", ctx do
     conn = signed_in(ctx.user)
     {:ok, view, _} = live(conn, "/admin/minecraft")
@@ -88,6 +111,15 @@ defmodule StrawberryWeb.MinecraftTest do
     {:ok, other} = Accounts.bootstrap_user(:superuser, "other-directory", "local-test-password")
     {:ok, {_, token}} = Accounts.create_key(ctx.user, "minecraft", "directory", "Picker", "30")
     {:ok, {_, other_token}} = Accounts.create_key(other, "minecraft", "directory", "Picker", "30")
+
+    assert %{"operations" => ["list"], "server_id" => nil} =
+             json_response(get(api(token), "/v1/apps/minecraft/capabilities"), 200)
+
+    assert %{"operations" => ["write"], "server_id" => bound} =
+             json_response(get(api(ctx.writer), "/v1/apps/minecraft/capabilities"), 200)
+
+    assert response(get(api(token), "/v1/apps/minecraft/access"), 200)
+    assert bound == ctx.server.id
     assert %{"servers" => []} = json_response(get(api(other_token), path), 200)
     assert response(get(build_conn(), path), 401)
     for bound <- [ctx.writer, ctx.reader], do: assert(response(get(api(bound), path), 403))
@@ -126,11 +158,17 @@ defmodule StrawberryWeb.MinecraftTest do
 
     assert :ok = Minecraft.publish(ctx.server.id, Map.delete(@fixture, "motd"))
     assert %{"servers" => [%{"motd" => nil}]} = json_response(get(api(token), path), 200)
-    assert {:error, 422} = Minecraft.publish(ctx.server.id, Map.put(@fixture, "motd", %{}))
+
+    assert {:error, :invalid_input} =
+             Minecraft.publish(ctx.server.id, Map.put(@fixture, "motd", %{}))
   end
 
   defp signed_in(user),
     do: build_conn() |> init_test_session(%{session_token: Accounts.create_session(user)})
 
-  defp api(token), do: build_conn() |> put_req_header("authorization", "Bearer " <> token)
+  defp api(token),
+    do:
+      build_conn()
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("authorization", "Bearer " <> token)
 end

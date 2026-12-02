@@ -13,7 +13,7 @@ The plugin reports every 20 ticks by default (range 20–1200). It sends occupan
 
 Send the reader key as an Authorization bearer to `GET /v1/minecraft/servers/{id}/state`. To stream, use the existing authenticated device socket at `/socket` and join `minecraft:server:{id}`. The join reply contains the current envelope. Subsequent events are `snapshot` and `stale`. Each envelope has status, revision, received_at and snapshot. A fresh connection establishes a new revision baseline.
 
-The plugin authenticates with its writer key and puts the versioned JSON snapshot to the same URL. Successful writes return 204. See the root OpenAPI spec and the shared snapshot fixture under `integrations/minecraft/fixtures/`.
+The plugin authenticates with its writer key and posts to `/v1/minecraft/servers/{id}/reports` with a generation, sequence, and snapshot. Paper persists its generation in the plugin data folder and advances it on restart. Preserve that folder when moving the publisher. Within a generation each sample has a new sequence. Strawberry stores the highest accepted pair in PostgreSQL. Duplicate and older reports return 204 without refreshing the state or emitting a socket event. The legacy state PUT is accepted during rollout and ignored once this server has sent an ordered report. Successful writes return 204. See the root OpenAPI spec and the shared snapshot fixture under `integrations/minecraft/fixtures/`.
 
 ## Discovering servers
 

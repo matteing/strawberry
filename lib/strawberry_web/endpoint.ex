@@ -54,14 +54,18 @@ defmodule StrawberryWeb.Endpoint do
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug StrawberryWeb.RequireBearer
+  plug StrawberryWeb.RequireJSON
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library()
 
-  plug Plug.MethodOverride
+  plug :browser_method_override
   plug Plug.Head
   plug Plug.Session, @session_options
   plug StrawberryWeb.Router
+
+  defp browser_method_override(%{assigns: %{actor: _}} = conn, _), do: conn
+  defp browser_method_override(conn, _), do: Plug.MethodOverride.call(conn, [])
 end

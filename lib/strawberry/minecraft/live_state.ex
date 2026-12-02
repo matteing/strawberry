@@ -1,13 +1,15 @@
 defmodule Strawberry.Minecraft.LiveState do
   @moduledoc "Latest snapshots for the single-node Strawberry release."
   use GenServer
+  import Ecto.Query
+  alias Strawberry.{Repo, Minecraft.Server}
 
   @nominal_tick_ms 50
   @missed_reports 3
 
   def start_link(_), do: GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
   def read(id), do: GenServer.call(__MODULE__, {:read, id})
-  def publish(id, data), do: GenServer.call(__MODULE__, {:publish, id, data})
+  def publish(id, data, order), do: GenServer.call(__MODULE__, {:publish, id, data, order})
   def topic(id), do: "minecraft:updates:" <> id
 
   @impl true
@@ -24,7 +26,32 @@ defmodule Strawberry.Minecraft.LiveState do
     {:reply, entry, state}
   end
 
-  def handle_call({:publish, id, data}, _, state) do
+  def handle_call({:publish, id, data, order}, _, state) do
+    if admit?(id, order), do: accept(id, data, state), else: {:reply, :ok, state}
+  rescue
+    DBConnection.ConnectionError -> {:reply, {:error, :unavailable}, state}
+  end
+
+  # Legacy publishers work until the first ordered report for this server.
+  defp admit?(id, :legacy) do
+    Repo.exists?(from s in Server, where: s.id == ^id and s.report_generation == 0)
+  end
+
+  defp admit?(id, {generation, sequence}) do
+    query =
+      from s in Server,
+        where:
+          s.id == ^id and
+            (s.report_generation < ^generation or
+               (s.report_generation == ^generation and s.report_sequence < ^sequence))
+
+    {count, _} =
+      Repo.update_all(query, set: [report_generation: generation, report_sequence: sequence])
+
+    count == 1
+  end
+
+  defp accept(id, data, state) do
     case state[id] do
       {_, timer, _} when is_reference(timer) -> Process.cancel_timer(timer)
       _ -> :ok

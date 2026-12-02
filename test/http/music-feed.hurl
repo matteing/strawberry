@@ -9,14 +9,14 @@ jsonpath "$.revision" isInteger
 jsonpath "$.server_time" isString
 jsonpath "$.sync_status" isString
 
-GET {{base_url}}/v1/music/recent
+GET {{base_url}}/v1/music/snapshot
 Authorization: Bearer {{music_website_key}}
 HTTP 200
 [Asserts]
-jsonpath "$.tracks" isCollection
-jsonpath "$.tracks" count <= 30
-jsonpath "$.stale" isBoolean
-jsonpath "$.unavailable" isBoolean
+jsonpath "$.recent.tracks" isCollection
+jsonpath "$.recent.tracks" count <= 30
+jsonpath "$.recent.stale" isBoolean
+jsonpath "$.recent.unavailable" isBoolean
 
 POST {{base_url}}/v1/music/socket-token
 Authorization: Bearer {{music_website_key}}

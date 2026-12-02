@@ -27,6 +27,7 @@ defmodule StrawberryWeb.ErrorJSON do
   defp code(401), do: "invalid_token"
   defp code(403), do: "forbidden"
   defp code(404), do: "not_found"
+  defp code(405), do: "method_not_allowed"
   defp code(409), do: "idempotency_conflict"
   defp code(415), do: "unsupported_media_type"
   defp code(422), do: "invalid_input"

@@ -6,7 +6,7 @@ defmodule Strawberry.Mailbox do
   alias Strawberry.Repo
 
   def recipients(actor) do
-    with {:ok, user_id} <- authorize(actor, :read) do
+    with {:ok, user_id} <- authorize_operation(actor, :recipients) do
       query =
         from user in User,
           where: user.enabled and user.id != ^user_id,
@@ -18,7 +18,7 @@ defmodule Strawberry.Mailbox do
   end
 
   def phrases(actor) do
-    with {:ok, _user_id} <- authorize(actor, :read) do
+    with {:ok, _user_id} <- authorize_operation(actor, :phrases) do
       query =
         from phrase in Phrase,
           where: is_nil(phrase.retired_at),
@@ -58,7 +58,7 @@ defmodule Strawberry.Mailbox do
   def retire_phrase(_actor, _id), do: {:error, :forbidden}
 
   def send_message(actor, attrs) do
-    with {:ok, sender_id} <- authorize(actor, :write),
+    with {:ok, sender_id} <- authorize_operation(actor, :send),
          {:ok, request} <- cast_send(attrs),
          true <- sender_id != request.recipient_id do
       Repo.transact(fn ->
@@ -79,7 +79,7 @@ defmodule Strawberry.Mailbox do
   end
 
   def list_messages(actor, params) do
-    with {:ok, user_id} <- authorize(actor, :read),
+    with {:ok, user_id} <- authorize_operation(actor, :list),
          {:ok, folder} <- folder(params["folder"]),
          {:ok, unread} <- unread_filter(folder, params["unread"]),
          {:ok, limit} <- limit(params["limit"]),
@@ -102,9 +102,21 @@ defmodule Strawberry.Mailbox do
     end
   end
 
+  def get_message(actor, id) do
+    with {:ok, user_id} <- authorize_operation(actor, :show),
+         {:ok, id} <- cast_message_id(id) do
+      case Repo.one(
+             from m in Message,
+               where: m.id == ^id and (m.sender_id == ^user_id or m.recipient_id == ^user_id)
+           ) do
+        nil -> {:error, :not_found}
+        message -> {:ok, message}
+      end
+    end
+  end
+
   def mark_read(actor, id) do
-    with {:ok, user_id} <- authorize(actor, :read),
-         {:ok, _} <- authorize(actor, :write),
+    with {:ok, user_id} <- authorize_operation(actor, :mark_read),
          {:ok, id} <- cast_message_id(id) do
       query =
         from message in Message,
@@ -121,6 +133,20 @@ defmodule Strawberry.Mailbox do
       end)
     end
   end
+
+  @operations [:recipients, :phrases, :list, :show, :send, :mark_read]
+  def operations(actor),
+    do: Enum.filter(@operations, &match?({:ok, _}, authorize_operation(actor, &1)))
+
+  defp authorize_operation(actor, :mark_read) do
+    with {:ok, _} <- authorize(actor, :write), do: authorize(actor, :read)
+  end
+
+  defp authorize_operation(actor, :send), do: authorize(actor, :write)
+
+  defp authorize_operation(actor, operation)
+       when operation in [:recipients, :phrases, :list, :show],
+       do: authorize(actor, :read)
 
   def authorize(%User{id: id, enabled: true}, _access), do: {:ok, id}
 

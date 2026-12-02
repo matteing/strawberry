@@ -3,7 +3,13 @@ defmodule StrawberryWeb.MailboxController do
 
   alias Strawberry.Mailbox
 
-  action_fallback StrawberryWeb.MailboxFallbackController
+  action_fallback StrawberryWeb.ApiFallbackController
+
+  def show(conn, %{"id" => id}) do
+    with {:ok, message} <- Mailbox.get_message(conn.assigns.actor, id) do
+      json(conn, message_json(message))
+    end
+  end
 
   def recipients(conn, _params) do
     with {:ok, recipients} <- Mailbox.recipients(conn.assigns.actor) do
@@ -26,7 +32,11 @@ defmodule StrawberryWeb.MailboxController do
   def create(conn, _params) do
     with {:ok, {outcome, message}} <- Mailbox.send_message(conn.assigns.actor, conn.body_params) do
       status = if outcome == :created, do: 201, else: 200
-      conn |> put_status(status) |> json(%{id: message.id})
+
+      conn
+      |> put_resp_header("location", ~p"/v1/mailbox/messages/#{message.id}")
+      |> put_status(status)
+      |> json(%{id: message.id})
     end
   end
 

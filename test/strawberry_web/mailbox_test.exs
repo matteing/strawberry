@@ -53,7 +53,28 @@ defmodule StrawberryWeb.MailboxTest do
 
     writer = bearer(conn, context.write_key)
     assert json_response(get(writer, "/v1/mailbox/messages"), 403)
-    assert %{"id" => id} = json_response(post(writer, "/v1/mailbox/messages", attrs), 201)
+    created = post(writer, "/v1/mailbox/messages", attrs)
+    assert %{"id" => id} = json_response(created, 201)
+    member = "/v1/mailbox/messages/#{id}"
+    assert get_resp_header(created, "location") == [member]
+
+    for participant <- [sender_conn, recipient_conn] do
+      assert %{"id" => ^id, "read_at" => nil} = json_response(get(participant, member), 200)
+    end
+
+    assert response(get(writer, member), 403)
+    assert response(get(bearer(conn, context.other_key), member), 404)
+
+    assert response(
+             post(
+               put_req_header(writer, "content-type", "text/plain"),
+               "/v1/mailbox/messages",
+               "hello"
+             ),
+             415
+           )
+
+    assert_error_sent 400, fn -> post(writer, "/v1/mailbox/messages", "{") end
     assert %{"id" => ^id} = json_response(post(writer, "/v1/mailbox/messages", attrs), 200)
 
     conflict = post(writer, "/v1/mailbox/messages", %{attrs | phrase_id: second_phrase.id})
@@ -204,7 +225,11 @@ defmodule StrawberryWeb.MailboxTest do
     %{recipient_id: recipient.id, phrase_id: phrase.id, client_message_id: Ecto.UUID.generate()}
   end
 
-  defp bearer(conn, token), do: put_req_header(conn, "authorization", "Bearer " <> token)
+  defp bearer(conn, token),
+    do:
+      conn
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("authorization", "Bearer " <> token)
 
   defp login(conn, user),
     do: post(conn, "/admin/login", %{username: user.username, password: @password})

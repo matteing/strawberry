@@ -13,9 +13,9 @@ HTTP 403
 jsonpath "$.code" == "forbidden"
 
 # Verify the key can write without creating data.
-POST {{base_url}}/v1/apps/mailbox/access
+GET {{base_url}}/v1/apps/mailbox/capabilities
 Authorization: Bearer {{mailbox_write_key}}
 HTTP 200
 [Asserts]
 jsonpath "$.app" == "mailbox"
-jsonpath "$.access" == "write"
+jsonpath "$.operations" contains "send"

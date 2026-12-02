@@ -16,11 +16,17 @@ defmodule Strawberry.Minecraft do
   defp owned_servers(owner_id),
     do: Repo.all(from s in Server, where: s.owner_id == ^owner_id, order_by: [s.name, s.id])
 
+  def allowed?(actor, :list),
+    do: "minecraft:list" in actor.scopes and is_nil(actor.minecraft_server_id)
+
+  def allowed?(actor, action) when action in [:read, :write],
+    do: not is_nil(actor.minecraft_server_id) and "minecraft:#{action}" in actor.scopes
+
   def directory(actor) do
-    if "minecraft:list" in actor.scopes and is_nil(actor.minecraft_server_id) do
+    if allowed?(actor, :list) do
       {:ok, Enum.map(owned_servers(actor.user_id), &directory_entry/1)}
     else
-      {:error, 403}
+      {:error, :forbidden}
     end
   end
 
@@ -143,38 +149,50 @@ defmodule Strawberry.Minecraft do
 
   def authorize(actor, id, action) do
     with {:ok, uuid} <- Ecto.UUID.cast(id),
-         true <- uuid == actor.minecraft_server_id and "minecraft:#{action}" in actor.scopes do
+         true <- uuid == actor.minecraft_server_id and allowed?(actor, action) do
       {:ok, uuid}
     else
-      _ -> {:error, 403}
+      _ -> {:error, :forbidden}
     end
   end
 
-  def publish(
-        id,
-        %{
-          "version" => 1,
-          "online" => n,
-          "capacity" => cap,
-          "tps" => tps,
-          "world_time" => time,
-          "interval_ticks" => interval
-        } = data
-      )
-      when is_integer(n) and n >= 0 and is_integer(cap) and cap >= 0 and
-             is_number(tps) and tps >= 0 and tps <= 20 and is_integer(time) and time in 0..23999 and
-             is_integer(interval) and interval in 20..1200 do
+  def report(id, %{"generation" => generation, "sequence" => sequence, "snapshot" => data})
+      when is_integer(generation) and generation in 1..9_223_372_036_854_775_807 and
+             is_integer(sequence) and sequence in 1..9_223_372_036_854_775_807 do
+    publish(id, data, {generation, sequence})
+  end
+
+  def report(_, _), do: {:error, :invalid_input}
+
+  def publish(id, data), do: publish(id, data, :legacy)
+
+  defp publish(
+         id,
+         %{
+           "version" => 1,
+           "online" => n,
+           "capacity" => cap,
+           "tps" => tps,
+           "world_time" => time,
+           "interval_ticks" => interval
+         } = data,
+         order
+       )
+       when is_integer(n) and n >= 0 and is_integer(cap) and cap >= 0 and
+              is_number(tps) and tps >= 0 and tps <= 20 and is_integer(time) and time in 0..23999 and
+              is_integer(interval) and interval in 20..1200 do
     motd = Map.get(data, "motd")
 
     if is_nil(motd) or (is_binary(motd) and byte_size(motd) <= 4096) do
       LiveState.publish(
         id,
-        Map.take(data, ~w(version online capacity tps world_time interval_ticks motd))
+        Map.take(data, ~w(version online capacity tps world_time interval_ticks motd)),
+        order
       )
     else
-      {:error, 422}
+      {:error, :invalid_input}
     end
   end
 
-  def publish(_, _), do: {:error, 422}
+  defp publish(_, _, _), do: {:error, :invalid_input}
 end

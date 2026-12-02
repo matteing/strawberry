@@ -35,6 +35,10 @@ hurl --test --variable base_url=http://localhost:4000 test/http/access.hurl test
 
 For the file option, add `--secrets-file .env.hurl`. The delivery example chooses the other enabled account and an active phrase, sends a fresh local message, and records display. Use the two-account local database so recipient discovery matches the key you supply. Run individual files by name when you only need one scenario.
 
+The Minecraft report example uses a disposable server, its `server_id`, `minecraft_writer_key`, and `minecraft_reader_key`. Pass a fresh numeric `generation` greater than the previous run.
+
+Discover the current key’s REST operations with `GET /v1/apps/{app}/capabilities`. The response includes the server binding for Minecraft reader and writer keys. Send JSON writes with `Content-Type: application/json`.
+
 Use [OpenAPI](../openapi.json) to look up schemas and status codes. Add an executable example in [test/http](../test/http) alongside each new API flow.
 
 ## Use Mailbox
@@ -56,7 +60,7 @@ socket.connect()
 mailbox.join().receive("ok", refreshMailbox)
 ```
 
-Each event contains a `message_id`. Use events to refresh inbox or sent state over REST. Serialize refreshes, and run another refresh if an event arrives while the current fetch is in progress. Fetch again after joining on reconnect. This covers missed or duplicate events and keeps fetching separate from display acknowledgment. Only the account owner’s read-capable key can join its topic. Revoking the key disconnects its active sockets.
+Each event contains a `message_id`. Fetch `GET /v1/mailbox/messages/{id}` to refresh that message. Both participants can retrieve it with read scope. The creation response carries the same member URL in `Location`. Serialize refreshes, and run another refresh if an event arrives while the current fetch is in progress. Fetch again after joining on reconnect. This covers missed or duplicate events and keeps fetching separate from display acknowledgment. Only the account owner’s read-capable key can join its topic. Revoking the key disconnects its active sockets.
 
 ## Add an app
 
@@ -114,6 +118,7 @@ Current playback, recent tracks, artwork, and browser tickets accept either `mus
 
 | Endpoint | Result |
 | --- | --- |
+| `GET /v1/music/snapshot` | Both socket projections from one observation. Use this for initial load and HTTP resynchronization. |
 | `GET /v1/music/current` | A nullable estimate with the track, start time, and expiry. Use `server_time` and locally elapsed time for progress. |
 | `GET /v1/music/recent` | Up to 30 tracks in Apple’s order. After 30 seconds the snapshot is stale. At five minutes it returns an empty list and `unavailable: true`. |
 | `GET /v1/music/history` | Observed track transitions, newest first. Pass `next_cursor` as `cursor` for older listens. The owner can also open **Music → View listening history**. |

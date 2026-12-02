@@ -7,6 +7,7 @@ defmodule StrawberryWeb.MusicPolicyTest do
   alias StrawberryWeb.{DeviceSocket, MusicSocket}
 
   @endpoints [
+    {:get, "/v1/music/snapshot", :public},
     {:get, "/v1/music/current", :public},
     {:get, "/v1/music/recent", :public},
     {:get, "/v1/music/artwork?albumId=1", :public},

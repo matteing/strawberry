@@ -62,21 +62,28 @@ defmodule StrawberryWeb.Router do
   scope "/v1", StrawberryWeb do
     pipe_through :api
 
+    get "/apps/:app/capabilities", AppAccessController, :capabilities
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
     get "/minecraft/servers", MinecraftController, :index
     get "/minecraft/servers/:id/state", MinecraftController, :show
-    put "/minecraft/servers/:id/state", MinecraftController, :update
+
+    post "/minecraft/servers/:id/reports", MinecraftController, :report,
+      metadata: %{json_body: true}
+
+    put "/minecraft/servers/:id/state", MinecraftController, :update, metadata: %{json_body: true}
     get "/music/artwork", MusicArtworkController, :show
+    get "/music/snapshot", MusicController, :snapshot
     get "/music/current", MusicController, :current
     get "/music/recent", MusicController, :recent
     get "/music/history", MusicController, :history
     post "/music/socket-token", MusicController, :ticket
     get "/mailbox/recipients", MailboxController, :recipients
     get "/mailbox/phrases", MailboxController, :phrases
+    get "/mailbox/messages/:id", MailboxController, :show
     get "/mailbox/messages", MailboxController, :index
-    post "/mailbox/messages", MailboxController, :create
+    post "/mailbox/messages", MailboxController, :create, metadata: %{json_body: true}
     put "/mailbox/messages/:id/read", MailboxController, :read
-    match :*, "/*path", AppAccessController, :missing
+    match :*, "/*path", ApiRouteController, :missing
   end
 end

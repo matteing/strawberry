@@ -37,6 +37,8 @@ defmodule Strawberry.Minecraft.Server do
   schema "minecraft_servers" do
     field :owner_id, :binary_id
     field :name, :string
+    field :report_generation, :integer, default: 0
+    field :report_sequence, :integer, default: 0
     field :join_address, :string
   end
 end

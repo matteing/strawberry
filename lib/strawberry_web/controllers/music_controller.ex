@@ -12,6 +12,7 @@ defmodule StrawberryWeb.MusicController do
 
   plug :authorize
 
+  def snapshot(conn, _), do: json(conn, Snapshot.build(Music.account()))
   def current(conn, _), do: json(conn, Snapshot.build(Music.account()).current)
   def recent(conn, _), do: json(conn, Snapshot.build(Music.account()).recent)
 

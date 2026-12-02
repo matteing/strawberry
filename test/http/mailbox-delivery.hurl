@@ -25,6 +25,13 @@ HTTP 201
 [Captures]
 message_id: jsonpath "$.id"
 
+GET {{base_url}}/v1/mailbox/messages/{{message_id}}
+Authorization: Bearer {{mailbox_recipient_key}}
+HTTP 200
+[Asserts]
+jsonpath "$.id" == "{{message_id}}"
+jsonpath "$.read_at" == null
+
 # Fetching the inbox leaves the message unread.
 GET {{base_url}}/v1/mailbox/messages?folder=inbox&unread=true
 Authorization: Bearer {{mailbox_recipient_key}}

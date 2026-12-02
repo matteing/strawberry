@@ -23,8 +23,8 @@ public final class StrawberryPlugin extends JavaPlugin {
                 || ticks < 20 || ticks > 1200) {
                 throw new IllegalArgumentException();
             }
-            publisher = new Publisher(base.resolve("/v1/minecraft/servers/" + id + "/state"),
-                key, getLogger()::warning);
+            publisher = new Publisher(base.resolve("/v1/minecraft/servers/" + id + "/reports"),
+                key, Report.nextGeneration(getDataFolder().toPath()), getLogger()::warning);
             sampler = getServer().getScheduler().runTaskTimer(this, () -> {
                 var server = getServer();
                 if (server.getWorlds().isEmpty()) return;
@@ -34,8 +34,8 @@ public final class StrawberryPlugin extends JavaPlugin {
                     Math.clamp(server.getTPS()[0], 0.0, 20.0),
                     server.getWorlds().getFirst().getTime(), ticks, motd.substring(0, end)));
             }, 1L, ticks);
-        } catch (IllegalArgumentException invalid) {
-            getLogger().warning("Check endpoint, server-id, writer-key and interval-ticks in config.yml.");
+        } catch (IllegalArgumentException | java.io.IOException | ArithmeticException invalid) {
+            getLogger().warning("Check endpoint, server-id, writer-key and interval-ticks and the writable report-generation file.");
             getServer().getPluginManager().disablePlugin(this);
         }
     }

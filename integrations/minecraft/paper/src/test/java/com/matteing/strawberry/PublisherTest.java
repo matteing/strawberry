@@ -16,6 +16,11 @@ class PublisherTest {
         return new Snapshot(1, players, 20, 19.9, 6000, 20, "Bring a bed.");
     }
 
+    @Test void generationSurvivesRestart(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        long first = Report.nextGeneration(directory);
+        assertTrue(Report.nextGeneration(directory) > first);
+    }
+
     @Test void matchesSharedApiFixture() throws Exception {
         try (var stream = getClass().getResourceAsStream("/snapshot-v1.json")) {
             assertNotNull(stream);
@@ -28,7 +33,7 @@ class PublisherTest {
         var requests = new LinkedBlockingQueue<String>();
         var release = new CountDownLatch(1);
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/state", exchange -> {
+        server.createContext("/reports", exchange -> {
             try (exchange) {
                 var body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 requests.add(exchange.getRequestMethod() + " " + exchange.getRequestHeaders().getFirst("Authorization") + " " + body);
@@ -41,14 +46,14 @@ class PublisherTest {
             }
         });
         server.start();
-        var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/state");
-        try (var publisher = new Publisher(uri, "test", warning -> {})) {
+        var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/reports");
+        try (var publisher = new Publisher(uri, "test", 17, warning -> {})) {
             publisher.offer(sample(0));
-            assertEquals("PUT Bearer test " + sample(0).json(), requests.poll(4, TimeUnit.SECONDS));
+            assertEquals("POST Bearer test " + new Report(17, 1, sample(0)).json(), requests.poll(4, TimeUnit.SECONDS));
             publisher.offer(sample(1));
             publisher.offer(sample(2));
             release.countDown();
-            assertEquals("PUT Bearer test " + sample(2).json(), requests.poll(4, TimeUnit.SECONDS));
+            assertEquals("POST Bearer test " + new Report(17, 3, sample(2)).json(), requests.poll(4, TimeUnit.SECONDS));
         } finally {
             release.countDown();
             server.stop(0);
