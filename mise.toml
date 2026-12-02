@@ -5,20 +5,25 @@ node = "24.19.0"
 java = "temurin-21"
 
 [tasks.bootstrap]
+dir = "{{config_root}}/apps/server"
 run = ["mix local.hex --force", "mix local.rebar --force"]
 
 [tasks.setup]
+dir = "{{config_root}}/apps/server"
 depends = ["bootstrap"]
 run = "mix setup"
 
 [tasks.dev]
+dir = "{{config_root}}/apps/server"
 run = "mix phx.server"
 
 [tasks."web:check"]
+dir = "{{config_root}}/apps/server"
 env.MIX_ENV = "test"
 run = ["mix deps.get", "mix precommit"]
 
 [tasks."js:check"]
+dir = "{{config_root}}/apps/server"
 run = "node --test test/js/*.test.mjs"
 
 [tasks."paper:check"]

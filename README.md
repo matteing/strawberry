@@ -18,7 +18,7 @@ Strawberry gives them a Postgres database and a backoffice where I can manage me
 - **Elixir and Phoenix** let the HTTP API, backoffice, and device connections live in one application. Phoenix Channels give each mailbox a private WebSocket channel for new messages and read receipts.
 - **PostgreSQL and Ecto** keep the state I care about, from the first time a message was read to the tracks I played last week. Each app owns its tables and migrations.
 - **Oban** uses that same database for background jobs. Apple Music polls can retry after an outage, and a mailbox notification can be queued in the same transaction that saves the message.
-- **mise** gives me one set of commands for the Phoenix app at the repo root and the Java plugin under `integrations/minecraft/paper/`. Mix builds the app, and the Gradle wrapper builds the plugin JAR.
+- **mise** gives me one set of commands for the Phoenix app under `apps/server/` and the Java plugin under `integrations/minecraft/paper/`. Mix builds the app, and the Gradle wrapper builds the plugin JAR.
 
 When I add an app, I give it routes, a backoffice screen, and a set of permissions for device keys. It shares the existing login and navigation. [Adding an app](docs/guide.md#add-an-app)
 
@@ -34,7 +34,7 @@ mise run dev
 
 [Create the two accounts](docs/guide.md#run-locally), then sign in to the [backoffice](http://localhost:4000/admin).
 
-For a first API call, create a Mailbox key with read access and try `GET /v1/mailbox/phrases`. The [Hurl examples](test/http) show the requests, and the [OpenAPI spec](openapi.json) describes the responses.
+For a first API call, create a Mailbox key with read access and try `GET /v1/mailbox/phrases`. The [Hurl examples](apps/server/test/http) show the requests, and the [OpenAPI spec](openapi.json) describes the responses.
 
 Build both artifacts with `mise run build` or just the Paper JAR with `mise run paper:build`. Run `mise run check` for the Elixir, JavaScript, and Java suites. The full build uses Docker.
 
@@ -46,4 +46,4 @@ Idk, it's a tasty fruit. It's wholesome.
 
 ## License
 
-[MIT](LICENSE). Bundled fonts follow their own terms. [Young Serif](priv/static/fonts/YoungSerif-LICENSE.txt) · [Sergio Hand](priv/static/fonts/SergioHand-NOTICE.txt).
+[MIT](LICENSE). Bundled fonts follow their own terms. [Young Serif](apps/server/priv/static/fonts/YoungSerif-LICENSE.txt) · [Sergio Hand](apps/server/priv/static/fonts/SergioHand-NOTICE.txt).

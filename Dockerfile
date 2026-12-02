@@ -3,14 +3,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 WORKDIR /app
 ENV MIX_ENV=prod
 RUN mix local.hex --force && mix local.rebar --force
-COPY mix.exs mix.lock ./
-COPY config/config.exs config/prod.exs config/
+COPY apps/server/mix.exs apps/server/mix.lock ./
+COPY apps/server/config/config.exs apps/server/config/prod.exs config/
 RUN mix deps.get --only prod && mix deps.compile
-COPY lib lib
-COPY priv priv
-COPY assets assets
+COPY apps/server/lib lib
+COPY apps/server/priv priv
+COPY apps/server/assets assets
 RUN mix compile && mix assets.setup && mix assets.deploy
-COPY config/runtime.exs config/
+COPY apps/server/config/runtime.exs config/
 RUN mix release
 
 FROM debian:bookworm-slim

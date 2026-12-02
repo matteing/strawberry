@@ -4,7 +4,7 @@ defmodule StrawberryWeb.MinecraftTest do
   import Phoenix.ChannelTest, only: [subscribe_and_join: 2, assert_push: 2, assert_push: 3]
   alias Strawberry.{Accounts, Minecraft}
 
-  @fixture File.read!("integrations/minecraft/fixtures/snapshot-v1.json") |> Jason.decode!()
+  @fixture File.read!("../../integrations/minecraft/fixtures/snapshot-v1.json") |> Jason.decode!()
 
   setup do
     {:ok, user} = Accounts.bootstrap_user(:superuser, "mc-admin", "local-test-password")

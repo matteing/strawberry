@@ -2,6 +2,8 @@
 
 ## Run locally
 
+Run Mix and Hurl commands in this guide from `apps/server/`. Run mise and Fly commands from the repository root.
+
 Use Elixir 1.18, Erlang/OTP 28, and PostgreSQL. Local development and tests default to PostgreSQL at `127.0.0.1:5432` with user and password `postgres`. Override with `STRAWBERRY_PGHOST`, `STRAWBERRY_PGPORT`, `STRAWBERRY_PGUSER`, and `STRAWBERRY_PGPASSWORD`.
 
 ```sh
@@ -39,7 +41,7 @@ The Minecraft report example uses a disposable server, its `server_id`, `minecra
 
 Discover the current key’s REST operations with `GET /v1/apps/{app}/capabilities`. The response includes the server binding for Minecraft reader and writer keys. Send JSON writes with `Content-Type: application/json`.
 
-Use [OpenAPI](../openapi.json) to look up schemas and status codes. Add an executable example in [test/http](../test/http) alongside each new API flow.
+Use [OpenAPI](../openapi.json) to look up schemas and status codes. Add an executable example in [test/http](../apps/server/test/http) alongside each new API flow.
 
 ## Use Mailbox
 
