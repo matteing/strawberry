@@ -101,6 +101,21 @@
 }
 
 @layer components {
+  .speech-bubble { position: relative; }
+  .speech-bubble::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: .85rem;
+    height: .85rem;
+    background: inherit;
+    border-bottom: inherit;
+    border-left: inherit;
+    transform: translate(-55%, -50%) rotate(45deg);
+    border-bottom-left-radius: .2rem;
+  }
+
   .shell {
     width: min(calc(100% - 2rem), var(--container-shell));
     margin-inline: auto;

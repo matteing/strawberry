@@ -21,7 +21,7 @@ defmodule StrawberryWeb.Router do
   scope "/", StrawberryWeb do
     pipe_through :browser
 
-    get "/", SessionController, :new
+    get "/", PageController, :home
     get "/admin/login", SessionController, :new
     post "/admin/login", SessionController, :create
     post "/admin/logout", SessionController, :delete
