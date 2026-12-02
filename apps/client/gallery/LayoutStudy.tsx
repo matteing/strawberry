@@ -13,7 +13,7 @@ import {
   WindowDesktop,
   WindowFrame,
 } from "@strawberry/ui";
-import coast from "./assets/coast-postcard.svg";
+import coast from "../src/assets/coast-postcard.svg";
 
 const sections = [
   { value: "notes", label: "Notebook" },

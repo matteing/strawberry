@@ -1,5 +1,5 @@
 import { z } from "zod";
-import coast from "../../gallery/assets/coast-postcard.svg";
+import coast from "../assets/coast-postcard.svg";
 
 const track = z.object({
   name: z.string(),
