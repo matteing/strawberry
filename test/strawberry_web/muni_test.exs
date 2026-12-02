@@ -1,5 +1,6 @@
 defmodule StrawberryWeb.MuniTest do
   use StrawberryWeb.ConnCase
+  require Phoenix.LiveViewTest
   import Phoenix.ChannelTest, only: [subscribe_and_join: 2, assert_push: 2]
   alias Strawberry.{Accounts, Muni}
   alias Strawberry.Muni.{Commute, Place, Feed, Provider}
@@ -7,8 +8,8 @@ defmodule StrawberryWeb.MuniTest do
   @private %{
     "label" => "Private fixture",
     "street_address" => "123 Fictional Lane",
-    "latitude" => 37.711234,
-    "longitude" => -122.411234
+    "latitude" => 37.7604,
+    "longitude" => -122.505
   }
 
   defp owner(name), do: elem(Accounts.bootstrap_user(:superuser, name, "local-test-password"), 1)
@@ -22,9 +23,6 @@ defmodule StrawberryWeb.MuniTest do
         lifetime: "30",
         commute_ids: ids
       })
-
-  defp attrs(p),
-    do: %{"label" => "Morning", "origin_id" => p.id, "destination_id" => p.id, "legs" => [@leg]}
 
   defp socket(token) do
     {:ok, s} =
@@ -79,24 +77,29 @@ defmodule StrawberryWeb.MuniTest do
              @private["street_address"]
 
     {:ok, other} = Muni.save(Place, b, nil, @private)
-    assert {:error, _} = Muni.save(Commute, a, nil, Map.put(attrs(place), "origin_id", other.id))
+    work_attrs = Map.merge(@private, %{"latitude" => 37.7763, "longitude" => -122.3941})
+    {:ok, work} = Muni.save(Place, a, nil, work_attrs)
+    {:ok, foreign_work} = Muni.save(Place, b, nil, work_attrs)
+    assert {:error, :invalid_places} = Muni.configure(a, place.id, other.id)
+    assert {:error, :invalid_places} = Muni.configure(a, place.id, place.id)
 
-    form = %{
-      "commute" => Map.delete(attrs(place), "legs"),
-      "platform" => ["N/14510"],
-      "direction" => ["Ocean Beach"]
-    }
+    assert redirected_to(
+             post(session, "/admin/muni/commutes", %{"home_id" => place.id, "work_id" => work.id})
+           ) == "/admin/muni"
 
-    assert redirected_to(post(session, "/admin/muni/commutes", form)) == "/admin/muni"
-    [c] = Muni.commutes(a)
+    [back, c] = Muni.commutes(a)
+    assert {back.label, c.label} == {"To home", "To work"}
+    assert [outbound] = c.legs
+    assert [inbound] = back.legs
+    assert {outbound["direction"], inbound["direction"]} == {"Caltrain/Ballpark", "Ocean Beach"}
     assert {:error, _} = Muni.delete(Place, a, place.id)
-    {:ok, foreign} = Muni.save(Commute, b, nil, attrs(other))
+    {:ok, [foreign, _]} = Muni.configure(b, other.id, foreign_work.id)
     assert {:error, _} = issue(a, [c.id, foreign.id])
     assert Accounts.list_keys(a) == []
     assert {:error, _} = issue(a, [])
     {:ok, {key, token}} = issue(a, [c.id])
 
-    assert %{"commutes" => [%{"id" => id, "label" => "Morning"}]} =
+    assert %{"commutes" => [%{"id" => id, "label" => "To work"}]} =
              json_response(get(api(token), "/v1/muni/commutes"), 200)
 
     assert id == c.id
@@ -113,8 +116,9 @@ defmodule StrawberryWeb.MuniTest do
     for value <- Map.values(@private), do: refute(Jason.encode!(board) =~ to_string(value))
     {:ok, baseline, channel} = subscribe_and_join(socket(token), "muni:commute:#{id}")
     assert Jason.decode!(Jason.encode!(baseline)) == board
-    {:ok, _} = Muni.save(Commute, a, id, %{"label" => "Evening"})
-    assert_push "arrivals", %{label: "Evening"}
+    {:ok, [updated, _]} = Muni.configure(a, work.id, place.id)
+    assert updated.id == id
+    assert_push "arrivals", %{label: "To work"}
     {:ok, new_baseline, _} = subscribe_and_join(socket(token), "muni:commute:#{id}")
     assert new_baseline.revision > baseline.revision
     ref = Process.monitor(channel.channel_pid)
@@ -130,6 +134,58 @@ defmodule StrawberryWeb.MuniTest do
     assert response(get(api(token), "/v1/apps/mailbox/access"), 200)
     Accounts.revoke_key(a, key.id)
     assert response(get(api(token), path), 401)
+  end
+
+  test "two saved places preview connecting trains in both directions before saving" do
+    user = owner("route-review")
+    session = init_test_session(build_conn(), %{session_token: Accounts.create_session(user)})
+
+    {:ok, home} =
+      Muni.save(
+        Place,
+        user,
+        nil,
+        Map.merge(@private, %{"latitude" => 37.7604, "longitude" => -122.505})
+      )
+
+    {:ok, work} =
+      Muni.save(
+        Place,
+        user,
+        nil,
+        Map.merge(@private, %{"latitude" => 37.737, "longitude" => -122.389})
+      )
+
+    {:ok, view, _} = Phoenix.LiveViewTest.live(session, "/admin/muni")
+
+    selection =
+      Phoenix.LiveViewTest.form(view, "#commute-setup", %{
+        "home_id" => home.id,
+        "work_id" => work.id
+      })
+
+    html = Phoenix.LiveViewTest.render_change(selection)
+    assert html =~ "One transfer"
+    assert html =~ "Sunnydale"
+    assert html =~ "Ocean Beach"
+    assert Muni.commutes(user) == []
+    assert {:ok, [outbound, inbound]} = Muni.configure(user, home.id, work.id)
+    assert Enum.map(outbound.legs, & &1["route"]) == ~w(N T)
+    assert Enum.map(inbound.legs, & &1["route"]) == ~w(T N)
+
+    {:ok, far} =
+      Muni.save(
+        Place,
+        user,
+        nil,
+        Map.merge(@private, %{"latitude" => 36.0, "longitude" => -120.0})
+      )
+
+    assert {:error, :no_route} = Muni.configure(user, home.id, far.id)
+    assert length(Muni.commutes(user)) == 2
+    assert :ok = Muni.clear(user)
+    assert Muni.commutes(user) == []
+    assert length(Muni.places(user)) == 3
   end
 
   test "shared public stops, elapsed predictions, independent freshness and same-trip transfers" do

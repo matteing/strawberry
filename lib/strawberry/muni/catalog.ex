@@ -14,11 +14,4 @@ defmodule Strawberry.Muni.Catalog do
   end
 
   def valid_leg?(_), do: false
-
-  def nearby(place) do
-    Enum.sort_by(@stops, fn s ->
-      (s["lat"] - place.latitude) ** 2 +
-        ((s["lon"] - place.longitude) * :math.cos(place.latitude * :math.pi() / 180)) ** 2
-    end)
-  end
 end

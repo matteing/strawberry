@@ -79,6 +79,7 @@ defmodule Strawberry.Muni.Feed do
         leg <- legs,
         code <- [leg["code"], leg["alight"]],
         is_binary(code) and code != "",
+        not String.starts_with?(code, "terminal-"),
         uniq: true,
         do: code
       )

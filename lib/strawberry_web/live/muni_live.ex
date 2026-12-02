@@ -3,25 +3,46 @@ defmodule StrawberryWeb.MuniLive do
   alias Strawberry.Muni.Catalog
 
   alias Strawberry.Muni
-  alias Strawberry.Muni.{Place, Commute}
+  alias Strawberry.Muni.Place
 
   @impl true
   def handle_params(params, _, socket) do
     user = socket.assigns.current_user
     places = Muni.places(user)
     commutes = Muni.commutes(user)
-    near = Enum.find(places, &(&1.id == params["near"]))
+    existing = Enum.find(commutes, &(&1.label == "To work"))
+    home = existing && existing.origin_id
+    work = existing && existing.destination_id
 
     {:noreply,
      assign(socket,
        places: places,
-       commutes: commutes,
        grants: Muni.grants(user),
-       near: near,
-       stops: if(near, do: Catalog.nearby(near), else: Catalog.stops()),
-       place: Enum.find(places, &(&1.id == params["place"])) || %Place{},
-       commute: Enum.find(commutes, &(&1.id == params["commute"])) || %Commute{}
+       home: home,
+       work: work,
+       configured: existing != nil,
+       plans: commutes |> Enum.sort_by(&(&1.label != "To work")),
+       issue: nil,
+       place: Enum.find(places, &(&1.id == params["place"])) || %Place{}
      )}
+  end
+
+  @impl true
+  def handle_event("suggest", %{"home_id" => home, "work_id" => work}, socket) do
+    {plans, issue} =
+      case Muni.suggest(socket.assigns.current_user, home, work) do
+        {:ok, plans} ->
+          {plans, nil}
+
+        {:error, :no_route} ->
+          {[],
+           "No Metro route found in both directions with up to one transfer and a 1 km walk at either end."}
+
+        _ ->
+          {[], if(home != "" and work != "", do: "Choose two different places.")}
+      end
+
+    {:noreply, assign(socket, home: home, work: work, plans: plans, issue: issue)}
   end
 
   @impl true
@@ -29,6 +50,62 @@ defmodule StrawberryWeb.MuniLive do
     ~H"""
     <Layouts.app current_user={@current_user} flash={@flash} active="muni">
       <.header>Muni</.header>
+      <.panel title="Home and Work">
+        <p :if={length(@places) < 2} class="py-4">
+          Save two places below to plan your trip to work and back home.
+        </p>
+        <.form
+          :if={length(@places) >= 2}
+          for={to_form(%{})}
+          action={~p"/admin/muni/commutes"}
+          phx-change="suggest"
+          id="commute-setup"
+          class="stack py-4"
+        >
+          <.input
+            type="select"
+            name="home_id"
+            label="Home"
+            value={@home}
+            options={[{"Choose home", ""} | Enum.map(@places, &{&1.label, &1.id})]}
+            required
+          />
+          <.input
+            type="select"
+            name="work_id"
+            label="Work"
+            value={@work}
+            options={[{"Choose work", ""} | Enum.map(@places, &{&1.label, &1.id})]}
+            required
+          />
+          <p :if={@issue} role="status">{@issue}</p>
+          <section :for={plan <- @plans} class="border-t border-seam pt-3">
+            <h3 class="font-semibold">{plan.label}</h3>
+            <p class="meta">
+              {if length(plan.legs) == 1, do: "Direct Metro ride", else: "One transfer"}
+            </p>
+            <ol>
+              <li :for={{leg, index} <- Enum.with_index(plan.legs)} class="py-1">
+                <span :if={index > 0}>Transfer to </span><strong>{leg["route"]} toward {leg[
+                  "direction"
+                ]}</strong><br />
+                {Catalog.stop(leg["route"], leg["code"])["stop"]} → {Catalog.stop(
+                  leg["route"],
+                  leg["alight"]
+                )["stop"]}
+              </li>
+            </ol>
+          </section>
+          <.button disabled={@plans == []}>Save both directions</.button>
+        </.form>
+        <details :if={@configured}>
+          <summary class="quiet">Clear commute setup</summary>
+          <.form for={to_form(%{})} action={~p"/admin/muni/commutes/clear"} class="stack py-4">
+            <p>This removes both boards and their device grants. Your saved places stay available.</p>
+            <.button variant="secondary">Clear both directions</.button>
+          </.form>
+        </details>
+      </.panel>
       <.panel title="Private places">
         <div :for={p <- @places} class="row">
           <a href={~p"/admin/muni?#{%{place: p.id}}"}>{p.label}</a>
@@ -97,99 +174,6 @@ defmodule StrawberryWeb.MuniLive do
           <.button>{if @place.id, do: "Update place", else: "Add place"}</.button>
         </.form>
       </.panel>
-      <.panel title="Commutes">
-        <div :for={c <- @commutes} class="row">
-          <a href={~p"/admin/muni?#{%{commute: c.id, near: c.origin_id}}"}>{c.label}</a>
-          <.form for={to_form(%{})} action={~p"/admin/muni/commutes/#{c.id}/delete"}>
-            <.button variant="secondary">Delete {c.label}</.button>
-          </.form>
-        </div>
-        <p :if={@places == []}>Save a place to set up your first commute.</p>
-        <div :if={@places != []} class="py-4">
-          Show platforms nearest
-          <a
-            :for={p <- @places}
-            class="quiet"
-            href={~p"/admin/muni?#{%{near: p.id, commute: @commute.id}}"}
-          >{p.label}</a>
-        </div>
-        <.form
-          :if={@places != []}
-          for={to_form(%{})}
-          action={~p"/admin/muni/commutes"}
-          class="stack py-4"
-        >
-          <input :if={@commute.id} type="hidden" name="record_id" value={@commute.id} />
-          <.input
-            name="commute[label]"
-            value={@commute.label}
-            label="Name shown on devices"
-            required
-            maxlength="80"
-          />
-          <.input
-            type="select"
-            name="commute[origin_id]"
-            value={@commute.origin_id || (@near && @near.id)}
-            label="From"
-            options={Enum.map(@places, &{&1.label, &1.id})}
-          />
-          <.input
-            type="select"
-            name="commute[destination_id]"
-            value={@commute.destination_id}
-            label="To"
-            options={Enum.map(@places, &{&1.label, &1.id})}
-          />
-          <p>
-            Choose boarding platforms in travel order. Enter the destination shown on the train for each selected platform.
-          </p>
-          <div :for={i <- 0..5} class="row">
-            <.input
-              type="select"
-              id={"platform-#{i}"}
-              name="platform[]"
-              label={"Leg #{i+1}"}
-              value={platform(@commute.legs, i)}
-              options={[
-                {"Skip", ""}
-                | Enum.map(
-                    @stops,
-                    &{&1["route"] <> " · " <> &1["stop"] <> " (" <> &1["code"] <> ")",
-                     &1["route"] <> "/" <> &1["code"]}
-                  )
-              ]}
-            />
-            <.input
-              id={"alight-#{i}"}
-              name="alight[]"
-              label="Transfer platform code (optional)"
-              value={Enum.at(@commute.legs, i, %{})["alight"]}
-              maxlength="10"
-            />
-            <.input
-              id={"direction-#{i}"}
-              name="direction[]"
-              value={Enum.at(@commute.legs, i, %{})["direction"]}
-              label="Toward"
-              maxlength="80"
-            />
-          </div>
-          <.input
-            type="number"
-            min="0"
-            max="120"
-            name="commute[buffer_minutes]"
-            value={@commute.buffer_minutes}
-            label="Transfer walking minutes (optional)"
-          />
-          <p>
-            Boards show independent arrivals. A connection estimate requires a verified arrival at the transfer platform.
-          </p>
-          <.button>{if @commute.id, do: "Update commute", else: "Add commute"}</.button>
-        </.form>
-        <a :if={@commute.id || @place.id} href={~p"/admin/muni"}>Start a new entry</a>
-      </.panel>
       <.panel title="Device access">
         <a href={~p"/admin"}>Issue a device key</a>
         <div :for={{c, k} <- @grants} class="row">
@@ -201,12 +185,5 @@ defmodule StrawberryWeb.MuniLive do
       </.panel>
     </Layouts.app>
     """
-  end
-
-  defp platform(legs, index) do
-    case Enum.at(legs, index) do
-      nil -> ""
-      leg -> leg["route"] <> "/" <> leg["code"]
-    end
   end
 end

@@ -1,7 +1,7 @@
 defmodule StrawberryWeb.MuniAdminController do
   use StrawberryWeb, :controller
   alias Strawberry.Muni
-  alias Strawberry.Muni.{Place, Commute}
+  alias Strawberry.Muni.Place
 
   def address_search(conn, %{"street_address" => address}) when is_binary(address) do
     case Muni.Geocoder.search(String.trim(address)) do
@@ -23,33 +23,29 @@ defmodule StrawberryWeb.MuniAdminController do
   def place(conn, %{"place" => attrs} = params),
     do: finish(conn, Muni.save(Place, conn.assigns.current_user, params["record_id"], attrs))
 
-  def commute(conn, %{"commute" => attrs} = params) do
-    legs =
-      for {platform, i} <- Enum.with_index(List.wrap(params["platform"])), platform != "" do
-        case String.split(platform, "/", parts: 2) do
-          [route, code] ->
-            %{
-              "route" => route,
-              "code" => code,
-              "alight" => Enum.at(List.wrap(params["alight"]), i),
-              "direction" => Enum.at(List.wrap(params["direction"]), i)
-            }
+  def commute(conn, %{"home_id" => home, "work_id" => work}) do
+    case Muni.configure(conn.assigns.current_user, home, work) do
+      {:ok, _} ->
+        redirect(put_flash(conn, :info, "Both commute directions saved."), to: ~p"/admin/muni")
 
-          _ ->
-            %{}
-        end
-      end
+      {:error, :no_route} ->
+        redirect(
+          put_flash(
+            conn,
+            :error,
+            "No Metro route found for both directions within walking range."
+          ),
+          to: ~p"/admin/muni"
+        )
 
-    finish(
-      conn,
-      Muni.save(
-        Commute,
-        conn.assigns.current_user,
-        params["record_id"],
-        Map.put(attrs, "legs", legs)
-      )
-    )
+      _ ->
+        redirect(put_flash(conn, :error, "Choose two different saved places."),
+          to: ~p"/admin/muni"
+        )
+    end
   end
+
+  def commute(conn, _), do: finish(conn, {:error, :invalid_places})
 
   def delete_place(conn, %{"id" => id}) do
     user = conn.assigns.current_user
@@ -72,8 +68,7 @@ defmodule StrawberryWeb.MuniAdminController do
     end
   end
 
-  def delete_commute(conn, %{"id" => id}),
-    do: finish(conn, Muni.delete(Commute, conn.assigns.current_user, id))
+  def clear(conn, _), do: finish(conn, Muni.clear(conn.assigns.current_user))
 
   def remove_grant(conn, %{"id" => id, "key" => key}),
     do: finish(conn, Muni.revoke_grant(conn.assigns.current_user, key, id))

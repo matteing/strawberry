@@ -290,5 +290,18 @@
 {"route": "T", "code": "17877", "stop": "Union Square/Market St Station Northbound", "lat": 37.7871499, "lon": -122.40648},
 {"route": "T", "code": "17874", "stop": "Union Square/Market St Station Southbound", "lat": 37.7871299, "lon": -122.40652},
 {"route": "T", "code": "17878", "stop": "Yerba Buena/Moscone Station Northbound", "lat": 37.7823599, "lon": -122.40155},
-{"route": "T", "code": "17873", "stop": "Yerba Buena/Moscone Station Southbound", "lat": 37.7823799, "lon": -122.40173}
+{"route": "T", "code": "17873", "stop": "Yerba Buena/Moscone Station Southbound", "lat": 37.7823799, "lon": -122.40173},
+{"route": "J", "code": "terminal-5418_ar", "stop": "Balboa Park BART/Mezzanine Level", "lat": 37.7218099, "lon": -122.44742},
+{"route": "J", "code": "terminal-6992_ar", "stop": "Metro Embarcadero Station", "lat": 37.7931299, "lon": -122.39643},
+{"route": "K", "code": "terminal-4509_ar", "stop": "The Embarcadero & Folsom St", "lat": 37.7904799, "lon": -122.38969},
+{"route": "K", "code": "terminal-5418_ar", "stop": "Balboa Park BART/Mezzanine Level", "lat": 37.7218099, "lon": -122.44742},
+{"route": "L", "code": "terminal-4509_ar", "stop": "The Embarcadero & Folsom St", "lat": 37.7904799, "lon": -122.38969},
+{"route": "L", "code": "terminal-6992_ar", "stop": "Metro Embarcadero Station", "lat": 37.7931299, "lon": -122.39643},
+{"route": "L", "code": "terminal-7869_ar", "stop": "47th Ave & Cutler Ave", "lat": 37.7369899, "lon": -122.50541},
+{"route": "M", "code": "terminal-4509_ar", "stop": "The Embarcadero & Folsom St", "lat": 37.7904799, "lon": -122.38969},
+{"route": "M", "code": "terminal-6269_ar", "stop": "San Jose Ave & Niagra Ave", "lat": 37.7194199, "lon": -122.44765},
+{"route": "N", "code": "terminal-5239_ar", "stop": "King St & 4th St", "lat": 37.7762699, "lon": -122.39417},
+{"route": "N", "code": "terminal-7219_ar", "stop": "Judah/La Playa/Ocean Beach", "lat": 37.7603499, "lon": -122.50868},
+{"route": "T", "code": "terminal-7396_ar", "stop": "Bayshore Blvd & Sunnydale Ave", "lat": 37.7089699, "lon": -122.40511},
+{"route": "T", "code": "terminal-7876_ar", "stop": "Chinatown - Rose Pak Station", "lat": 37.7948099, "lon": -122.40808}
 ]
