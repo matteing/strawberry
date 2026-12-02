@@ -33,6 +33,14 @@ defmodule StrawberryWeb.Layouts do
           >
             {app.name}
           </.nav_item>
+          <.nav_item
+            :if={@current_user.role == :superuser}
+            href={~p"/admin/tasks"}
+            icon="ink-tasks"
+            current={false}
+          >
+            Tasks
+          </.nav_item>
         </nav>
         <.form
           for={to_form(%{})}

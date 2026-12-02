@@ -32,10 +32,19 @@ defmodule StrawberryWeb.BackofficeAppsTest do
     page = conn |> get(~p"/admin") |> html_response(200) |> LazyHTML.from_document()
 
     assert attributes(page, "nav[aria-label=Backoffice] a", "href") ==
-             [~p"/admin", ~p"/admin/mailbox", ~p"/admin/music/connection", ~p"/admin/minecraft"]
+             [
+               ~p"/admin",
+               ~p"/admin/mailbox",
+               ~p"/admin/music/connection",
+               ~p"/admin/minecraft",
+               ~p"/admin/tasks"
+             ]
 
     assert attributes(page, "nav[aria-label=Backoffice] use", "href") ==
-             Enum.map(~w(keys mailbox music minecraft), &("/images/strawberry-icons.svg#" <> &1))
+             Enum.map(
+               ~w(keys mailbox music minecraft tasks),
+               &("/images/strawberry-icons.svg#" <> &1)
+             )
 
     assert attributes(page, "#key-preset optgroup", "label") == ["Mailbox", "Music", "Minecraft"]
 
@@ -54,6 +63,26 @@ defmodule StrawberryWeb.BackofficeAppsTest do
 
     assert text(fallback, "main") =~ "API access"
     assert redirected_to(get(recycle(conn), ~p"/admin/apps/missing")) == ~p"/admin"
+  end
+
+  test "tasks requires a superuser session on every dashboard route", %{conn: conn} do
+    assert redirected_to(get(conn, "/admin/tasks")) == "/admin/login"
+    regular = tasks_session(conn, :regular)
+    assert response(get(regular, "/admin/tasks/jobs"), 403)
+  end
+
+  test "the owner can open the Oban dashboard", %{conn: conn} do
+    owner = tasks_session(conn, :superuser)
+    # Oban omits connectivity and metrics processes in manual testing mode.
+    conf = %{Oban.config() | testing: :disabled}
+    start_supervised!({Oban.Sonar, conf: conf, name: Oban.Registry.via(Oban, Oban.Sonar)})
+    start_supervised!({Oban.Met, conf: conf})
+    assert html_response(get(owner, "/admin/tasks"), 200) =~ "Oban"
+  end
+
+  defp tasks_session(conn, role) do
+    {:ok, user} = Accounts.bootstrap_user(role, "task-reviewer", "local-test-password")
+    init_test_session(conn, %{session_token: Accounts.create_session(user)})
   end
 
   defp sign_in(conn, role) do

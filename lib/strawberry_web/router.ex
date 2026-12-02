@@ -55,6 +55,16 @@ defmodule StrawberryWeb.Router do
     end
   end
 
+  pipeline :superuser do
+    plug StrawberryWeb.BackofficeAuth, :superuser
+  end
+
+  scope "/admin" do
+    pipe_through [:browser, :backoffice, :superuser]
+    import Oban.Web.Router
+    oban_dashboard("/tasks", on_mount: [{StrawberryWeb.BackofficeAuth, :superuser}])
+  end
+
   pipeline :api do
     plug :require_actor
   end

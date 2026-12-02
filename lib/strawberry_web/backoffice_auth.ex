@@ -7,12 +7,23 @@ defmodule StrawberryWeb.BackofficeAuth do
 
   def init(options), do: options
 
+  def call(%{assigns: %{current_user: %{role: :superuser}}} = conn, :superuser), do: conn
+  def call(conn, :superuser), do: conn |> send_resp(403, "Forbidden") |> halt()
+
   def call(conn, _options) do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     case Accounts.session_user(get_session(conn, :session_token)) do
       nil -> conn |> redirect(to: ~p"/admin/login") |> halt()
       user -> assign(conn, :current_user, user)
+    end
+  end
+
+  def on_mount(:superuser, params, session, socket) do
+    case on_mount(:default, params, session, socket) do
+      {:cont, %{assigns: %{current_user: %{role: :superuser}}}} = authorized -> authorized
+      {:cont, socket} -> {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/admin")}
+      halted -> halted
     end
   end
 

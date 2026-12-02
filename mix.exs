@@ -56,6 +56,7 @@ defmodule Strawberry.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bcrypt_elixir, "~> 3.0"},
       {:oban, "~> 2.23"},
+      {:oban_web, "~> 2.13"},
       {:req, "~> 0.7.5"},
       {:jose, "~> 1.11.12"},
       {:bandit, "~> 1.5"}
