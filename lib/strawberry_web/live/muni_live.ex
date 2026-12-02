@@ -1,180 +1,99 @@
 defmodule StrawberryWeb.MuniLive do
   use StrawberryWeb, :live_view
-  alias Strawberry.Muni.Catalog
-
   alias Strawberry.Muni
-  alias Strawberry.Muni.Place
+  alias Strawberry.Muni.{Catalog, Place}
 
   @impl true
-  def handle_params(params, _, socket) do
+  def mount(_, _, socket), do: {:ok, socket |> assign(errors: %{}, versions: %{}) |> load()}
+
+  defp load(socket) do
     user = socket.assigns.current_user
-    places = Muni.places(user)
-    commutes = Muni.commutes(user)
-    existing = Enum.find(commutes, &(&1.label == "To work"))
-    home = existing && existing.origin_id
-    work = existing && existing.destination_id
+
+    locations = Map.new(Muni.places(user), &{&1.role, &1})
+
+    assign(socket,
+      locations: locations,
+      plans: Enum.sort_by(Muni.boards_for_locations(user, locations), &(&1.label != "To work")),
+      grants: Muni.grants(user)
+    )
+  end
+
+  @impl true
+  def handle_event("save-location", %{"role" => role, "place" => attrs}, socket)
+      when role in ["home", "work"] and is_map(attrs) do
+    case Muni.set_location(socket.assigns.current_user, role, attrs) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> reset_editor(role)
+         |> put_flash(:info, String.capitalize(role) <> " saved.")}
+
+      {:error, reason} ->
+        {:noreply, update(socket, :errors, &Map.put(&1, role, message(reason)))}
+    end
+  end
+
+  def handle_event("remove-location", %{"role" => role}, socket) when role in ["home", "work"] do
+    :ok = Muni.remove_location(socket.assigns.current_user, role)
 
     {:noreply,
-     assign(socket,
-       places: places,
-       grants: Muni.grants(user),
-       home: home,
-       work: work,
-       configured: existing != nil,
-       plans: commutes |> Enum.sort_by(&(&1.label != "To work")),
-       issue: nil,
-       place: Enum.find(places, &(&1.id == params["place"])) || %Place{}
-     )}
+     reset_editor(socket, role) |> put_flash(:info, String.capitalize(role) <> " removed.")}
   end
 
-  @impl true
-  def handle_event("suggest", %{"home_id" => home, "work_id" => work}, socket) do
-    {plans, issue} =
-      case Muni.suggest(socket.assigns.current_user, home, work) do
-        {:ok, plans} ->
-          {plans, nil}
-
-        {:error, :no_route} ->
-          {[],
-           "No Metro route found in both directions with up to one transfer and a 1 km walk at either end."}
-
-        _ ->
-          {[], if(home != "" and work != "", do: "Choose two different places.")}
-      end
-
-    {:noreply, assign(socket, home: home, work: work, plans: plans, issue: issue)}
+  defp reset_editor(socket, role) do
+    socket
+    |> load()
+    |> update(:versions, &Map.update(&1, role, 1, fn n -> n + 1 end))
+    |> update(:errors, &Map.delete(&1, role))
   end
+
+  defp message(:no_match),
+    do: "Enter a more specific street address or choose a point on the map."
+
+  defp message(:unavailable),
+    do: "Address lookup is unavailable. Choose a point on the map or try again."
+
+  defp message(_), do: "Enter a street address or choose a point on the map."
 
   @impl true
   def render(assigns) do
     ~H"""
     <Layouts.app current_user={@current_user} flash={@flash} active="muni">
       <.header>Muni</.header>
-      <.panel title="Home and Work">
-        <p :if={length(@places) < 2} class="py-4">
-          Save two places below to plan your trip to work and back home.
-        </p>
-        <.form
-          :if={length(@places) >= 2}
-          for={to_form(%{})}
-          action={~p"/admin/muni/commutes"}
-          phx-change="suggest"
-          id="commute-setup"
-          class="stack py-4"
-        >
-          <.input
-            type="select"
-            name="home_id"
-            label="Home"
-            value={@home}
-            options={[{"Choose home", ""} | Enum.map(@places, &{&1.label, &1.id})]}
-            required
-          />
-          <.input
-            type="select"
-            name="work_id"
-            label="Work"
-            value={@work}
-            options={[{"Choose work", ""} | Enum.map(@places, &{&1.label, &1.id})]}
-            required
-          />
-          <p :if={@issue} role="status">{@issue}</p>
-          <section :for={plan <- @plans} class="border-t border-seam pt-3">
-            <h3 class="font-semibold">{plan.label}</h3>
-            <p class="meta">
-              {if length(plan.legs) == 1, do: "Direct Metro ride", else: "One transfer"}
-            </p>
-            <ol>
-              <li :for={{leg, index} <- Enum.with_index(plan.legs)} class="py-1">
-                <span :if={index > 0}>Transfer to </span><strong>{leg["route"]} toward {leg[
-                  "direction"
-                ]}</strong><br />
-                {Catalog.stop(leg["route"], leg["code"])["stop"]} → {Catalog.stop(
-                  leg["route"],
-                  leg["alight"]
-                )["stop"]}
-              </li>
-            </ol>
-          </section>
-          <.button disabled={@plans == []}>Save both directions</.button>
-        </.form>
-        <details :if={@configured}>
-          <summary class="quiet">Clear commute setup</summary>
-          <.form for={to_form(%{})} action={~p"/admin/muni/commutes/clear"} class="stack py-4">
-            <p>This removes both boards and their device grants. Your saved places stay available.</p>
-            <.button variant="secondary">Clear both directions</.button>
-          </.form>
-        </details>
+      <p class="meta">
+        Set both locations to see your routes. Saving an address looks it up with the U.S. Census Geocoder.
+      </p>
+      <.location
+        :for={role <- ["home", "work"]}
+        role={role}
+        place={@locations[role] || %Place{}}
+        error={@errors[role]}
+        version={Map.get(@versions, role, 0)}
+      />
+      <.panel :if={@plans != []} title="Your commute">
+        <section :for={plan <- @plans} class="border-t border-seam pt-3">
+          <h3 class="font-semibold">{plan.label}</h3>
+          <p class="meta">
+            {case length(plan.legs) do
+              0 -> "No Metro route within walking range."
+              1 -> "Direct Metro ride"
+              _ -> "One transfer"
+            end}
+          </p>
+          <ol>
+            <li :for={{leg, index} <- Enum.with_index(plan.legs)} class="py-1">
+              <span :if={index > 0}>Transfer to </span><strong>{leg["route"]} toward {leg[
+                "direction"
+              ]}</strong><br />
+              {Catalog.stop(leg["route"], leg["code"])["stop"]} → {Catalog.stop(
+                leg["route"],
+                leg["alight"]
+              )["stop"]}
+            </li>
+          </ol>
+        </section>
       </.panel>
-      <.panel title="Private places">
-        <div :for={p <- @places} class="row">
-          <a href={~p"/admin/muni?#{%{place: p.id}}"}>{p.label}</a>
-          <.form for={to_form(%{})} action={~p"/admin/muni/places/#{p.id}/delete"}>
-            <.button variant="secondary">Delete {p.label}</.button>
-          </.form>
-        </div>
-        <.form for={to_form(%{})} action={~p"/admin/muni/places"} class="stack py-4">
-          <input :if={@place.id} type="hidden" name="record_id" value={@place.id} />
-          <.input
-            name="place[label]"
-            value={@place.label}
-            label="Private name"
-            required
-            maxlength="80"
-          />
-          <.input
-            id="muni-address"
-            name="place[street_address]"
-            value={@place.street_address}
-            label="Street address (optional)"
-            maxlength="500"
-          />
-          <div
-            id="muni-picker"
-            phx-hook="MuniMap"
-            phx-update="ignore"
-            data-search={~p"/admin/muni/address-search"}
-            class="space-y-2"
-          >
-            <.button type="button" variant="secondary" data-search-address>Find address on map</.button>
-            <p class="meta">
-              Search sends the address to the U.S. Census Geocoder. You can also click the map or drag the pin.
-            </p>
-            <p data-search-status role="status" class="meta"></p>
-            <div data-search-results class="space-y-1"></div>
-            <div
-              data-map
-              class="isolate h-80 w-full overflow-hidden rounded-control border border-panel-edge"
-              aria-label="Street map for selecting a private place"
-            >
-            </div>
-            <p data-tile-status role="status" class="meta"></p>
-          </div>
-          <details>
-            <summary class="quiet">Enter coordinates manually</summary>
-            <.input
-              id="muni-lat"
-              type="number"
-              step="any"
-              name="place[latitude]"
-              value={@place.latitude}
-              label="Latitude"
-              required
-            />
-            <.input
-              id="muni-lon"
-              type="number"
-              step="any"
-              name="place[longitude]"
-              value={@place.longitude}
-              label="Longitude"
-              required
-            />
-          </details>
-          <.button>{if @place.id, do: "Update place", else: "Add place"}</.button>
-        </.form>
-      </.panel>
-      <.panel title="Device access">
+      <.panel :if={@plans != []} title="Device access">
         <a href={~p"/admin"}>Issue a device key</a>
         <div :for={{c, k} <- @grants} class="row">
           {k.label} · {c.label}
@@ -184,6 +103,73 @@ defmodule StrawberryWeb.MuniLive do
         </div>
       </.panel>
     </Layouts.app>
+    """
+  end
+
+  defp location(assigns) do
+    ~H"""
+    <.panel title={String.capitalize(@role)}>
+      <div id={"#{@role}-editor-#{@version}"} phx-update="ignore">
+        <.form
+          for={to_form(%{})}
+          id={"#{@role}-location-#{@version}"}
+          phx-submit="save-location"
+          action={~p"/admin/muni/locations"}
+          class="stack py-4"
+        >
+          <input type="hidden" name="role" value={@role} />
+          <input type="hidden" name="place[mode]" value={if @place.id, do: "pin", else: "address"} />
+          <.input
+            id={"#{@role}-address"}
+            label={String.capitalize(@role)<>" address"}
+            placeholder={
+              if @place.id && is_nil(@place.street_address),
+                do: "Location set by pin",
+                else: "Street address"
+            }
+            name="place[street_address]"
+            value={@place.street_address}
+            maxlength="500"
+          />
+          <details id={"#{@role}-map-picker-#{@version}"} phx-hook="MuniMap" phx-update="ignore">
+            <summary class="quiet">Choose on map</summary>
+            <div
+              data-map
+              class="isolate mt-2 h-64 w-full overflow-hidden rounded-control border border-panel-edge"
+              aria-label={String.capitalize(@role)<>" street map"}
+            >
+            </div>
+            <p data-tile-status role="status" class="meta"></p>
+            <details>
+              <summary class="quiet">Coordinates</summary>
+              <.input
+                id={"#{@role}-latitude"}
+                name="place[latitude]"
+                label="Latitude"
+                type="number"
+                step="any"
+                value={@place.latitude}
+              />
+              <.input
+                id={"#{@role}-longitude"}
+                name="place[longitude]"
+                label="Longitude"
+                type="number"
+                step="any"
+                value={@place.longitude}
+              />
+            </details>
+          </details>
+          <.button phx-disable-with="Saving…">Save {String.capitalize(@role)}</.button>
+        </.form>
+      </div>
+      <details :if={@place.id}>
+        <summary class="quiet">Remove {String.capitalize(@role)}</summary>
+        <p class="meta">Removing this location also removes both boards and their device grants.</p>
+        <.button type="button" variant="secondary" phx-click="remove-location" phx-value-role={@role}>Confirm removal</.button>
+      </details>
+      <p :if={@error} class="meta" role="alert">{@error}</p>
+    </.panel>
     """
   end
 end

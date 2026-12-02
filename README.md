@@ -5,7 +5,7 @@ My home for smol apps, IoT APIs and experiments.
 - **📬 Mailbox** lets two BUSY Bars send messages to each other.
 - **🎵 Music** tracks what I’m listening to on my personal Apple Music account and keeps my listening history.
 - **⛏️ Minecraft** uses a small Paper plugin to report how many players are online and how fast my server is ticking. I can follow along through the API or the backoffice.
-- **🚋 Muni** follows the trains on my commute. I pick Home and Work in the backoffice, and Strawberry suggests Metro stops and transfers for both directions.
+- **🚋 Muni** follows the trains on my commute. I set Home and Work in the backoffice, and Strawberry plans the Metro stops and transfers in both directions.
 
 ## Why I built it
 

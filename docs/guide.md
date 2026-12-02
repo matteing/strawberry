@@ -175,8 +175,15 @@ Set `MUSIC_MOTION_REFERENCE_ALBUMS` to two distinct comma-separated Apple album 
 ## Muni commutes
 
 Set `SFMTA_API_KEY` on the server for the SFMTA UmoIQ prediction service.
-Open **Muni** in the backoffice to save private places, then select Home and Work. Review the suggested outward and return trips and save both directions. Strawberry compares direct rides and one-transfer trips across the six Metro lines, using the bundled rider-facing UmoIQ stop sequences. It ranks trips by estimated walking and riding time with a transfer penalty. Suggestions use local coordinates and typical service patterns. The street map uses OpenStreetMap tiles. Its tile provider receives the map area and browser IP. Clicking **Find address on map** sends the entered street address to the U.S. Census Geocoder. You can also drop a pin, drag it, or enter coordinates manually. Nearby-platform suggestions use the bundled Metro stop catalog. Only the commute label
-and public transit information are shared with a device.
+Set Home and Work directly in their backoffice sections. Saving a typed address
+looks it up with the U.S. Census Geocoder. Alternatively, expand the map to
+drop a pin or enter coordinates. OpenStreetMap receives the displayed area and
+browser IP when the map is opened. Devices receive only public transit details
+and the direction label.
+
+Once both locations are set, saving either one rebuilds both boards. Strawberry
+compares direct and one-transfer trips on the six Metro lines using local
+platform data. A direction outside coverage shows no route.
 
 Select `muni:read` and the desired commutes when creating a key. The directory
 at `GET /v1/muni/commutes` lists its grants. Fetch a board at

@@ -15,11 +15,11 @@ defmodule Strawberry.Muni.Commute do
   def changeset(commute, attrs) do
     commute
     |> cast(attrs, [:label, :origin_id, :destination_id, :legs, :buffer_minutes])
-    |> validate_required([:label, :origin_id, :destination_id, :legs])
+    |> validate_required([:label, :origin_id, :destination_id])
     |> validate_length(:label, max: 80)
     |> validate_number(:buffer_minutes, greater_than_or_equal_to: 0, less_than_or_equal_to: 120)
     |> validate_change(:legs, fn :legs, legs ->
-      if length(legs) in 1..6 and Enum.all?(legs, &Catalog.valid_leg?/1),
+      if length(legs) in 0..2 and Enum.all?(legs, &Catalog.valid_leg?/1),
         do: [],
         else: [legs: "choose a platform and destination for each leg"]
     end)

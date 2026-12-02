@@ -4,58 +4,68 @@ defmodule Strawberry.Muni do
   alias Strawberry.Muni.{Place, Commute, Grant}
   alias Strawberry.Accounts.{User, ApiKey}
 
-  def places(user), do: Repo.all(owned(Place, user), telemetry_event: nil)
+  def places(user),
+    do: Repo.all(from(p in owned(Place, user), where: not is_nil(p.role)), telemetry_event: nil)
+
   def commutes(user), do: Repo.all(owned(Commute, user))
 
   defp owned(schema, %User{enabled: true, role: :superuser, id: id}),
     do: from(r in schema, where: r.owner_id == ^id, order_by: [r.label, r.id])
 
-  def save(Place, user, id, attrs) do
-    with {:ok, place} <- record(Place, user, id) do
-      place |> Place.changeset(attrs) |> Repo.insert_or_update(telemetry_event: nil)
+  def set_location(%User{enabled: true, role: :superuser} = user, role, attrs)
+      when role in ["home", "work"] do
+    with {:ok, attrs} <- coordinates(attrs) do
+      result =
+        Repo.transact(fn ->
+          lock_owner(user)
+
+          place =
+            Repo.get_by(owned(Place, user), [role: role], telemetry_event: nil) ||
+              %Place{owner_id: user.id, role: role}
+
+          with {:ok, _} <-
+                 place
+                 |> Place.changeset(Map.put(attrs, "label", String.capitalize(role)))
+                 |> Repo.insert_or_update(telemetry_event: nil) do
+            rebuild(user)
+          end
+        end)
+
+      with {:ok, boards} <- result do
+        Enum.each(boards, &refresh(&1.id))
+        {:ok, boards}
+      end
     end
   end
 
-  def suggest(user, home_id, work_id) do
-    with {:ok, %Place{id: h} = home} when not is_nil(h) <- record(Place, user, home_id),
-         {:ok, %Place{id: w} = work} when not is_nil(w) and w != h <-
-           record(Place, user, work_id),
-         {:ok, outbound} <- Strawberry.Muni.Planner.suggest(home, work),
-         {:ok, inbound} <- Strawberry.Muni.Planner.suggest(work, home) do
-      {:ok,
-       [
-         Map.merge(outbound, %{label: "To work", origin_id: h, destination_id: w}),
-         Map.merge(inbound, %{label: "To home", origin_id: w, destination_id: h})
-       ]}
-    else
-      {:error, :no_route} -> {:error, :no_route}
-      _ -> {:error, :invalid_places}
+  # A previously named Home and Work can both be adopted without a saved board.
+  def boards_for_locations(user, locations) do
+    case commutes(user) do
+      [] when map_size(locations) == 2 ->
+        {:ok, boards} =
+          Repo.transact(fn ->
+            lock_owner(user)
+
+            case commutes(user) do
+              [] -> rebuild(user)
+              boards -> {:ok, boards}
+            end
+          end)
+
+        boards
+
+      boards ->
+        boards
     end
   end
 
-  def configure(%User{enabled: true, role: :superuser} = user, home, work) do
-    result =
-      Repo.transact(fn ->
-        lock_owner(user)
-
-        with {:ok, [outbound, inbound]} <- suggest(user, home, work),
-             {:ok, first} <- save_board(user, outbound),
-             {:ok, second} <- save_board(user, inbound) do
-          {:ok, [first, second]}
-        end
-      end)
-
-    with {:ok, boards} <- result do
-      Enum.each(boards, &refresh(&1.id))
-      {:ok, boards}
-    end
-  end
-
-  def clear(%User{enabled: true, role: :superuser} = user) do
+  def remove_location(%User{enabled: true, role: :superuser} = user, role)
+      when role in ["home", "work"] do
     {:ok, ids} =
       Repo.transact(fn ->
         lock_owner(user)
         {_, ids} = Repo.delete_all(from c in Commute, where: c.owner_id == ^user.id, select: c.id)
+        Repo.delete_all(from p in Place, where: p.owner_id == ^user.id and p.role == ^role)
         {:ok, ids}
       end)
 
@@ -63,30 +73,70 @@ defmodule Strawberry.Muni do
     :ok
   end
 
-  defp lock_owner(user),
-    do: Repo.one!(from u in User, where: u.id == ^user.id, select: u.id, lock: "FOR UPDATE")
+  defp coordinates(%{"mode" => "pin"} = attrs),
+    do: {:ok, Map.take(attrs, ~w(latitude longitude street_address))}
 
-  defp record(schema, %User{enabled: true, role: :superuser, id: owner}, nil),
-    do: {:ok, struct(schema, owner_id: owner)}
+  defp coordinates(%{"street_address" => address}) when is_binary(address) do
+    address = String.trim(address)
 
-  defp record(schema, user, id) do
-    with {:ok, id} <- Ecto.UUID.cast(id),
-         %{} = r <- Repo.get(owned(schema, user), id, telemetry_event: nil),
-         do: {:ok, r},
-         else: (_ -> {:error, :not_found})
-  end
+    cond do
+      address == "" ->
+        {:error, :missing_address}
 
-  def delete(Place, user, id) do
-    with {:ok, r} <- record(Place, user, id) do
-      r
-      |> Ecto.Changeset.change()
-      |> Ecto.Changeset.foreign_key_constraint(:origin_id, name: :muni_commutes_origin_id_fkey)
-      |> Ecto.Changeset.foreign_key_constraint(:destination_id,
-        name: :muni_commutes_destination_id_fkey
-      )
-      |> Repo.delete(telemetry_event: nil)
+      byte_size(address) > 500 ->
+        {:error, :invalid}
+
+      true ->
+        query =
+          if String.contains?(address, ","), do: address, else: address <> ", San Francisco, CA"
+
+        case Strawberry.Muni.Geocoder.search(query) do
+          {:ok, [match]} ->
+            {:ok,
+             %{
+               "latitude" => match.latitude,
+               "longitude" => match.longitude,
+               "street_address" => address
+             }}
+
+          {:ok, _} ->
+            {:error, :no_match}
+
+          error ->
+            error
+        end
     end
   end
+
+  defp coordinates(_), do: {:error, :missing_address}
+
+  defp rebuild(user) do
+    case Map.new(places(user), &{&1.role, &1}) do
+      %{"home" => home, "work" => work} ->
+        with {:ok, first} <- plan_board(user, "To work", home, work),
+             {:ok, second} <- plan_board(user, "To home", work, home),
+             do: {:ok, [first, second]}
+
+      _ ->
+        {:ok, []}
+    end
+  end
+
+  defp plan_board(user, label, origin, destination) do
+    plan =
+      case Strawberry.Muni.Planner.suggest(origin, destination) do
+        {:ok, plan} -> plan
+        {:error, :no_route} -> %{legs: [], buffer_minutes: nil}
+      end
+
+    save_board(
+      user,
+      Map.merge(plan, %{label: label, origin_id: origin.id, destination_id: destination.id})
+    )
+  end
+
+  defp lock_owner(user),
+    do: Repo.one!(from u in User, where: u.id == ^user.id, select: u.id, lock: "FOR UPDATE")
 
   defp save_board(user, plan) do
     row = Repo.get_by(owned(Commute, user), label: plan.label) || %Commute{owner_id: user.id}
@@ -127,7 +177,9 @@ defmodule Strawberry.Muni do
   def grant(_, _, _), do: {:error, :invalid_grants}
 
   def revoke_grant(user, key_id, id) do
-    with {:ok, key_id} <- Ecto.UUID.cast(key_id), {:ok, c} <- record(Commute, user, id) do
+    with {:ok, key_id} <- Ecto.UUID.cast(key_id),
+         {:ok, id} <- Ecto.UUID.cast(id),
+         %Commute{} = c <- Repo.get(owned(Commute, user), id) do
       Repo.delete_all(from g in Grant, where: g.key_id == ^key_id and g.commute_id == ^c.id)
       Phoenix.PubSub.broadcast(Strawberry.PubSub, topic(c.id), :refresh)
       :ok

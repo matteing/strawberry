@@ -4,6 +4,7 @@ defmodule Strawberry.Muni.Place do
   @primary_key {:id, :binary_id, autogenerate: true}
   schema "muni_places" do
     field :owner_id, :binary_id
+    field :role, :string
     field :label, :string
     field :street_address, :string, redact: true
     field :latitude, :float, redact: true

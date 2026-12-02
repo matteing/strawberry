@@ -67,11 +67,7 @@ defmodule StrawberryWeb.Router do
       live "/muni", MuniLive, :index
     end
 
-    post "/muni/address-search", MuniAdminController, :address_search
-    post "/muni/places", MuniAdminController, :place
-    post "/muni/commutes", MuniAdminController, :commute
-    post "/muni/places/:id/delete", MuniAdminController, :delete_place
-    post "/muni/commutes/clear", MuniAdminController, :clear
+    post "/muni/locations", MuniAdminController, :save_location
     post "/muni/commutes/:id/grants/:key/delete", MuniAdminController, :remove_grant
   end
 
