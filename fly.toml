@@ -8,7 +8,7 @@ primary_region = "iad"
   release_command = """/app/bin/strawberry eval 'Strawberry.Release.migrate()'"""
 
 [env]
-  PHX_HOST = "iot.matteing.com"
+  PHX_HOST = "jam.matteing.com"
   PORT = "8080"
   MUSIC_WEBSITE_ORIGIN = "https://matteing.com"
   POOL_SIZE = "5"

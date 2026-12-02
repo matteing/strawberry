@@ -21,7 +21,7 @@ In the backoffice, open **API keys → Create a key** and choose **Minecraft · 
 
 ```sh
 curl -fsS -H "Authorization: Bearer $DIRECTORY_KEY" \
-  https://iot.matteing.com/v1/minecraft/servers
+  https://jam.matteing.com/v1/minecraft/servers
 ```
 
 The response contains a `servers` array ordered by name. Each entry includes the UUID, name, join address, plain-text MOTD, status, and online and maximum player counts. Waiting servers have null snapshot fields. Stale servers retain the last report. Plugin 1.1.0 supplies the MOTD. Older publishers continue to work with a null MOTD. The directory key can list the owner’s servers. Use a server-specific reader key for detailed state and channel subscriptions.

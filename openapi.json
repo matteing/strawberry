@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "https://iot.matteing.com"
+      "url": "https://jam.matteing.com"
     },
     {
       "url": "http://localhost:4000"
