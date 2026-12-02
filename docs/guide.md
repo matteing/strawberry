@@ -176,9 +176,7 @@ Set `MUSIC_MOTION_REFERENCE_ALBUMS` to two distinct comma-separated Apple album 
 
 Set `SFMTA_API_KEY` on the server for the SFMTA UmoIQ prediction service.
 Open **Muni** in the backoffice to save private places, then choose a public
-boarding platform and train destination for each leg in travel order. The pin
-map and nearest-platform suggestions use the bundled SFMTA Metro stop catalog.
-Private coordinates and addresses stay on Strawberry. Only the commute label
+boarding platform and train destination for each leg in travel order. The street map uses OpenStreetMap tiles. Its tile provider receives the map area and browser IP. Clicking **Find address on map** sends the entered street address to the U.S. Census Geocoder. You can also drop a pin, drag it, or enter coordinates manually. Nearby-platform suggestions use the bundled Metro stop catalog. Only the commute label
 and public transit information are shared with a device.
 
 Select `muni:read` and the desired commutes when creating a key. The directory

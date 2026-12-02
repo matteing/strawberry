@@ -1,9 +1,10 @@
+import {MuniMap} from "./muni_map"
 import {prepareMusicConnection} from "./music_connection"
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").content
-const liveSocket = new LiveSocket("/live", Socket, {params: {_csrf_token: csrfToken}})
+const liveSocket = new LiveSocket("/live", Socket, {params: {_csrf_token: csrfToken}, hooks: {MuniMap}})
 liveSocket.connect()
 
 prepareMusicConnection(csrfToken)
@@ -39,14 +40,3 @@ if (playback) {
   }, 1000)
   window.addEventListener("pageshow", update)
 }
-
-document.addEventListener("click", event => {
-  const map = event.target.closest?.("#muni-map")
-  if (!map) return
-  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(map.getScreenCTM().inverse())
-  document.querySelector("#muni-lat").value = (37.82 - point.y / 3333.33).toFixed(6)
-  document.querySelector("#muni-lon").value = (point.x / 3750 - 122.53).toFixed(6)
-  const pin = document.querySelector("#muni-pin")
-  pin.setAttribute("cx", point.x)
-  pin.setAttribute("cy", point.y)
-})

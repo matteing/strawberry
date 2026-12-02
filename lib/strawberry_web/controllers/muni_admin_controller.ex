@@ -3,6 +3,23 @@ defmodule StrawberryWeb.MuniAdminController do
   alias Strawberry.Muni
   alias Strawberry.Muni.{Place, Commute}
 
+  def address_search(conn, %{"street_address" => address}) when is_binary(address) do
+    case Muni.Geocoder.search(String.trim(address)) do
+      {:ok, matches} ->
+        json(conn, %{matches: matches})
+
+      {:error, :invalid} ->
+        conn |> put_status(:unprocessable_entity) |> json(%{error: "Enter a street address."})
+
+      {:error, :unavailable} ->
+        conn
+        |> put_status(:service_unavailable)
+        |> json(%{error: "Address search is unavailable. Drop a pin or enter coordinates."})
+    end
+  end
+
+  def address_search(conn, _), do: address_search(conn, %{"street_address" => ""})
+
   def place(conn, %{"place" => attrs} = params),
     do: finish(conn, Muni.save(Place, conn.assigns.current_user, params["record_id"], attrs))
 

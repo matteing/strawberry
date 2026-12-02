@@ -44,3 +44,4 @@ config :strawberry, :music_http_options, plug: {Req.Test, Strawberry.Music.Apple
 config :strawberry, :artwork_http_options, plug: {Req.Test, Strawberry.Music.Artwork}
 
 config :strawberry, :muni_poll, false
+config :strawberry, :muni_geocoder_options, plug: {Req.Test, Strawberry.Muni.Geocoder}

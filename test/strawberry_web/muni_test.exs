@@ -35,6 +35,35 @@ defmodule StrawberryWeb.MuniTest do
     s
   end
 
+  test "only the signed-in operator can submit an address lookup" do
+    path = "/admin/muni/address-search"
+    params = %{"street_address" => "1 Test St, San Francisco, CA"}
+    assert redirected_to(post(build_conn(), path, params)) == "/admin/login"
+    {:ok, regular} = Accounts.bootstrap_user(:regular, "visitor", "local-test-password")
+
+    session = fn user ->
+      init_test_session(build_conn(), %{session_token: Accounts.create_session(user)})
+    end
+
+    assert response(post(session.(regular), path, params), 403)
+    operator = session.(owner("map-editor"))
+    assert json_response(post(operator, path, %{"street_address" => " "}), 422)
+
+    Req.Test.stub(Strawberry.Muni.Geocoder, fn conn ->
+      assert Plug.Conn.fetch_query_params(conn).query_params["address"] ==
+               params["street_address"]
+
+      Req.Test.json(conn, %{
+        result: %{
+          addressMatches: [%{matchedAddress: "Test match", coordinates: %{x: -122.4, y: 37.7}}]
+        }
+      })
+    end)
+
+    assert %{"matches" => [%{"label" => "Test match", "latitude" => 37.7, "longitude" => -122.4}]} =
+             json_response(post(operator, path, params), 200)
+  end
+
   test "owner forms, same-owner references, atomic grants and private device payloads" do
     a = owner("operator")
     b = owner("another")

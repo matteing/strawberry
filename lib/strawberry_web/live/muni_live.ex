@@ -46,52 +46,54 @@ defmodule StrawberryWeb.MuniLive do
             maxlength="80"
           />
           <.input
+            id="muni-address"
             name="place[street_address]"
             value={@place.street_address}
             label="Street address (optional)"
             maxlength="500"
           />
-          <svg
-            id="muni-map"
-            viewBox="0 0 600 400"
-            preserveAspectRatio="none"
-            class="w-full max-w-lg border"
-            role="img"
-            aria-label="San Francisco Metro platforms. Click to set coordinates, or enter them below."
+          <div
+            id="muni-picker"
+            phx-hook="MuniMap"
+            phx-update="ignore"
+            data-search={~p"/admin/muni/address-search"}
+            class="space-y-2"
           >
-            <circle
-              :for={s <- Catalog.stops()}
-              cx={(s["lon"] + 122.53) * 3750}
-              cy={(37.82 - s["lat"]) * 3333.33}
-              r="2"
-              fill="currentColor"
+            <.button type="button" variant="secondary" data-search-address>Find address on map</.button>
+            <p class="meta">
+              Search sends the address to the U.S. Census Geocoder. You can also click the map or drag the pin.
+            </p>
+            <p data-search-status role="status" class="meta"></p>
+            <div data-search-results class="space-y-1"></div>
+            <div
+              data-map
+              class="isolate h-80 w-full overflow-hidden rounded-control border border-panel-edge"
+              aria-label="Street map for selecting a private place"
+            >
+            </div>
+            <p data-tile-status role="status" class="meta"></p>
+          </div>
+          <details>
+            <summary class="quiet">Enter coordinates manually</summary>
+            <.input
+              id="muni-lat"
+              type="number"
+              step="any"
+              name="place[latitude]"
+              value={@place.latitude}
+              label="Latitude"
+              required
             />
-            <circle
-              id="muni-pin"
-              cx={((@place.longitude || -180) + 122.53) * 3750}
-              cy={(37.82 - (@place.latitude || 0)) * 3333.33}
-              r="6"
-              fill="tomato"
+            <.input
+              id="muni-lon"
+              type="number"
+              step="any"
+              name="place[longitude]"
+              value={@place.longitude}
+              label="Longitude"
+              required
             />
-          </svg>
-          <.input
-            id="muni-lat"
-            type="number"
-            step="any"
-            name="place[latitude]"
-            value={@place.latitude}
-            label="Latitude"
-            required
-          />
-          <.input
-            id="muni-lon"
-            type="number"
-            step="any"
-            name="place[longitude]"
-            value={@place.longitude}
-            label="Longitude"
-            required
-          />
+          </details>
           <.button>{if @place.id, do: "Update place", else: "Add place"}</.button>
         </.form>
       </.panel>

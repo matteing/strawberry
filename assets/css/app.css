@@ -1,4 +1,5 @@
 @import "tailwindcss" source(none);
+@import "../vendor/leaflet/leaflet.css";
 @source "../css";
 @source "../js";
 @source "../../lib/strawberry_web";
@@ -294,4 +295,14 @@
     border-radius: 50%;
     background: var(--color-jam);
   }
+}
+
+.muni-map-pin {
+  width: 20px;
+  height: 20px;
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-jam);
+  box-shadow: 0 1px 4px #0008;
+  transform: rotate(-45deg);
 }
