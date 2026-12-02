@@ -3,7 +3,7 @@
 My home for smol apps, IoT APIs and experiments.
 
 - **📬 Mailbox** lets two BUSY Bars send messages to each other.
-- **🎵 Music** tracks what I’m listening to on my personal Apple Music account and keeps my listening history. The backoffice works today, and the API is in progress.
+- **🎵 Music** tracks what I’m listening to on my personal Apple Music account and keeps my listening history.
 
 ## Why I built it
 
