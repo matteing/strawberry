@@ -1,50 +1,35 @@
-export const base = import.meta.env.DEV
+export const apiBase = import.meta.env.DEV
   ? "/admin/api"
   : "https://jam.matteing.com/admin/api";
 
-export type Session = {
-  user: { id: string; username: string; role: string } | null;
-  apps: string[];
-  csrf: string;
-  expires_at: string | null;
-};
-
 export class RequestError extends Error {
   constructor(readonly status: number) {
-    super(
-      status === 401
-        ? "Please log on again."
-        : status === 429
-          ? "Too many attempts. Try again shortly."
-          : "Strawberry could not complete the request.",
-    );
+    super("Strawberry returned HTTP " + status);
   }
 }
 
-export async function request<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
-  const response = await fetch(base + path, {
+async function send(path: string, init?: RequestInit) {
+  const response = await fetch(apiBase + path, {
     ...init,
     credentials: "include",
     cache: "no-store",
   });
   if (!response.ok) throw new RequestError(response.status);
-  return response.status === 204 ? (undefined as T) : response.json();
+  return response;
 }
 
-export function mutation(
-  method: string,
+export async function readJson(path: string): Promise<unknown> {
+  return (await send(path)).json() as Promise<unknown>;
+}
+
+export function write(
+  path: string,
+  method: "POST" | "PUT" | "DELETE",
   csrf: string,
   body?: object,
-): RequestInit {
-  return {
-    method,
-    headers: {
-      "x-csrf-token": csrf,
-      ...(body && { "content-type": "application/json" }),
-    },
-    body: body && JSON.stringify(body),
-  };
+  signal?: AbortSignal,
+) {
+  const headers = new Headers({ "x-csrf-token": csrf });
+  if (body) headers.set("content-type", "application/json");
+  return send(path, { method, headers, signal, body: body && JSON.stringify(body) });
 }
