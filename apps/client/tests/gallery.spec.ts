@@ -58,3 +58,34 @@ test("states and message selection fit a phone", async ({ page }) => {
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+
+test("desktop controls resist text selection while content and fields allow it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const form = page.locator("form");
+  for (const control of [
+    form.getByRole("button"),
+    form.locator("label").first(),
+    page.getByRole("heading").first(),
+    page.getByRole("button", { name: "UI Kit" }),
+  ]) {
+    await expect(control).toHaveCSS("user-select", "none");
+  }
+
+  const field = form.getByLabel("User name");
+  await field.selectText();
+  expect(
+    await field.evaluate((el: HTMLInputElement) =>
+      el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0),
+    ),
+  ).toBe("guest");
+
+  await page.getByRole("button", { name: "Mailbox", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Inbox" })).toHaveCSS("user-select", "none");
+  const paragraph = page.getByRole("article").locator("p");
+  await paragraph.dblclick();
+  expect(
+    await page.evaluate(() => window.getSelection()?.toString().trim()),
+  ).toBeTruthy();
+});

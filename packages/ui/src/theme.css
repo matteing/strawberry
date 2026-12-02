@@ -65,6 +65,10 @@
 .jam-desktop :where(button, summary, select) {
   cursor: pointer;
 }
+.jam-desktop :where(button, select, summary, label, .jam-top, .jam-title, .jam-icon) {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .jam-desktop :focus-visible {
   outline: 2px solid var(--color-jam);
   outline-offset: 2px;
