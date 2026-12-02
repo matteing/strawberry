@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/strawberry.svg" alt="strawberry" width="260"></p>
+<h1 align="center"><img src="docs/strawberry.svg" alt="strawberry" width="244"></h1>
 
 My home for smol apps, IoT APIs and experiments.
 
