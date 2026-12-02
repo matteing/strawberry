@@ -1,0 +1,14 @@
+**
+!mix.exs
+!mix.lock
+!assets/
+!assets/**
+!config/
+!config/**
+!lib/
+!lib/**
+!priv/
+!priv/**
+priv/static/assets/
+priv/static/cache_manifest.json
+priv/static/**/*.gz

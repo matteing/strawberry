@@ -130,3 +130,11 @@ Set `HURL_SECRET_music_website_key` to a local Music website key to exercise bot
 ```sh
 hurl --test --variable base_url=http://localhost:4000 test/http/live/music-artwork.hurl
 ```
+
+## Fly deployment
+
+The production app runs one always-on shared Machine in Ashburn. Phoenix and Oban share the process. Managed Postgres uses Fly’s private IPv6 network. The release command runs migrations before the Machine starts serving requests, and `/readyz` checks the database connection.
+
+Deploy from the repository root with `fly deploy --ha=false`. Inspect `fly checks list` and `fly status` after deployment. Keep `DATABASE_URL`, `SECRET_KEY_BASE`, and `MUSIC_ENCRYPTION_KEYS` in Fly secrets. Keep a private backup of the encryption keyring alongside database recovery information.
+
+The website uses `MUSIC_SOURCE=strawberry`, `STRAWBERRY_URL=https://iot.matteing.com`, and a server-only `STRAWBERRY_MUSIC_KEY` with the Website read only preset. For rollback, promote the prior website deployment and coordinate polling ownership before restarting the old poller. The listening archive stays in Postgres through a website rollback.

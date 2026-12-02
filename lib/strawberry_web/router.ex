@@ -14,6 +14,8 @@ defmodule StrawberryWeb.Router do
     plug StrawberryWeb.BackofficeAuth
   end
 
+  get "/readyz", StrawberryWeb.ReadinessController, :show
+
   scope "/", StrawberryWeb do
     pipe_through :browser
 
