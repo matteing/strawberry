@@ -5,9 +5,8 @@ export function Guidelines() {
     <Stack>
       <h2>Interface guidelines</h2>
       <p>
-        Use one title per window. Keep the action beside the thing it changes.
-        Give supporting text a job: explain an action, its consequence, or the
-        next step.
+        Use one title per window. Keep the action beside the thing it changes. Give
+        supporting text a job: explain an action, its consequence, or the next step.
       </p>
       <Table
         caption="Spacing"
@@ -20,8 +19,8 @@ export function Guidelines() {
         ]}
       />
       <p>
-        Reserve the ink outline for the default action. Name destructive actions
-        and focus Cancel when confirmation opens.
+        Reserve the ink outline for the default action. Name destructive actions and focus
+        Cancel when confirmation opens.
       </p>
     </Stack>
   );

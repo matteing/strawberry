@@ -4,37 +4,45 @@ import { RequestError } from "../api";
 import { login } from "./session";
 
 function loginError(error: unknown) {
-  if (error instanceof RequestError && error.status === 401)
+  if (error instanceof RequestError && error.status === 401) {
     return "Username or password is incorrect.";
-  if (error instanceof RequestError && error.status === 429)
+  }
+
+  if (error instanceof RequestError && error.status === 429) {
     return "Too many attempts. Try again shortly.";
+  }
+
   return "Could not log on. Try again.";
 }
-export function Login({
-  csrf,
-  refresh,
-}: {
-  csrf: string;
-  refresh: () => Promise<void>;
-}) {
+
+export function Login({ csrf, refresh }: { csrf: string; refresh: () => Promise<void> }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
   async function submit() {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
+
     setBusy(true);
     setError("");
+
     try {
       await login(csrf, username, password);
       await refresh();
     } catch (err) {
       setError(loginError(err));
-      if (err instanceof RequestError && err.status === 403) await refresh();
+
+      if (err instanceof RequestError && err.status === 403) {
+        await refresh();
+      }
     } finally {
       setBusy(false);
     }
   }
+
   return (
     <WindowFrame title="Welcome to JamOS" size="compact">
       <FormPanel

@@ -18,17 +18,27 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog) return;
+
+    if (!dialog) {
+      return;
+    }
+
     const opener = document.activeElement;
     dialog.showModal();
     dialog.querySelector("button")?.focus();
+
     return () => {
       dialog.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus();
+      }
     };
   }, []);
+
   return (
     <dialog
       ref={ref}

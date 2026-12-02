@@ -4,6 +4,7 @@ import { apiBase } from "../api";
 
 export function useMailboxEvents(refreshSession: () => Promise<void>) {
   const { mutate } = useSWRConfig();
+
   useEffect(() => {
     const stream = new EventSource(apiBase + "/mailbox/events", {
       withCredentials: true,
@@ -13,11 +14,11 @@ export function useMailboxEvents(refreshSession: () => Promise<void>) {
       "refresh",
       () =>
         void mutate(
-          (key) =>
-            typeof key === "string" && key.startsWith("/mailbox/messages"),
+          (key) => typeof key === "string" && key.startsWith("/mailbox/messages"),
         ),
     );
     stream.onerror = () => void refreshSession();
+
     return () => stream.close();
   }, [mutate, refreshSession]);
 }

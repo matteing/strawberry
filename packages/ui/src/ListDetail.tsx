@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 type Entry = { id: string; title: string; preview: string };
+
 export function ListDetail({
   label,
   items,

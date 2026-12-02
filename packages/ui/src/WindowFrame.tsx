@@ -10,6 +10,7 @@ export function WindowFrame({
   children: ReactNode;
 }) {
   const id = useId();
+
   return (
     <section className="jam-window" data-size={size} aria-labelledby={id}>
       <h1 className="jam-title" id={id}>

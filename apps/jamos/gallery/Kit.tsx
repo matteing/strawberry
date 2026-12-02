@@ -14,17 +14,14 @@ const specimens = {
   keys: KeysExample,
   guidelines: Guidelines,
 };
+
 export function Kit() {
   const [page, setPage] = useState<(typeof pages)[number]["value"]>("controls");
   const Specimen = specimens[page];
+
   return (
     <WindowFrame title="Strawberry UI Kit">
-      <Tabs
-        label="Interface specimens"
-        options={pages}
-        value={page}
-        onChange={setPage}
-      >
+      <Tabs label="Interface specimens" options={pages} value={page} onChange={setPage}>
         <Pane>
           <Specimen />
         </Pane>

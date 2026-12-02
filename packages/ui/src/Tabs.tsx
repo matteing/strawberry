@@ -29,6 +29,7 @@ export function Tabs<T extends string>({
 }) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
+
   return (
     <>
       <div className="jam-tabs" role="tablist" ref={list} aria-label={label}>
@@ -44,9 +45,17 @@ export function Tabs<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => {
               const next = nextTab(e.key, index, options.length);
-              if (next === undefined) return;
+
+              if (next === undefined) {
+                return;
+              }
+
               const nextOption = options[next];
-              if (!nextOption) return;
+
+              if (!nextOption) {
+                return;
+              }
+
               e.preventDefault();
               onChange(nextOption.value);
               list.current?.querySelectorAll("button")[next]?.focus();
@@ -56,12 +65,7 @@ export function Tabs<T extends string>({
           </button>
         ))}
       </div>
-      <div
-        id={id + "-panel"}
-        role="tabpanel"
-        tabIndex={0}
-        aria-labelledby={id + value}
-      >
+      <div id={id + "-panel"} role="tabpanel" tabIndex={0} aria-labelledby={id + value}>
         {children}
       </div>
     </>

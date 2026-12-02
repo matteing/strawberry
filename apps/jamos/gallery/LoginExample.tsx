@@ -5,6 +5,7 @@ export function LoginExample({ enter }: { enter: () => void }) {
   const [name, setName] = useState("guest");
   const [password, setPassword] = useState("sample");
   const [attempted, setAttempted] = useState(false);
+
   return (
     <WindowFrame title="Welcome to JamOS" size="compact">
       <FormPanel
@@ -12,7 +13,10 @@ export function LoginExample({ enter }: { enter: () => void }) {
         instruction="Enter your user name to log on."
         onSubmit={() => {
           setAttempted(true);
-          if (name.trim() && password) enter();
+
+          if (name.trim() && password) {
+            enter();
+          }
         }}
         action={
           <Button kind="default" type="submit">

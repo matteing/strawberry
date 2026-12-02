@@ -22,6 +22,7 @@ export function Field({
   error,
 }: FieldProps) {
   const id = useId();
+
   return (
     <div className="jam-field">
       <label htmlFor={id}>{label}</label>
@@ -46,6 +47,7 @@ export function Field({
 }
 
 export type Choice<T extends string = string> = { value: T; label: string };
+
 type ChoiceProps<T extends string> = {
   label: string;
   options: readonly Choice<T>[];
@@ -60,6 +62,7 @@ export function Select<T extends string>({
   onChange,
 }: ChoiceProps<T>) {
   const id = useId();
+
   return (
     <div className="jam-field">
       <label htmlFor={id}>{label}</label>
@@ -68,7 +71,10 @@ export function Select<T extends string>({
         value={value}
         onChange={(e) => {
           const option = options[e.target.selectedIndex];
-          if (option) onChange(option.value);
+
+          if (option) {
+            onChange(option.value);
+          }
         }}
       >
         {options.map((option) => (

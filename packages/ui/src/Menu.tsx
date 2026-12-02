@@ -9,31 +9,34 @@ export function Menu({
   commands: readonly { label: string; run: () => void }[];
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
+
   function close() {
     if (menu.current) {
       menu.current.open = false;
       menu.current.querySelector("summary")?.focus();
     }
   }
+
   useEffect(() => {
     function outside(e: PointerEvent) {
-      if (
-        menu.current &&
-        e.target instanceof Node &&
-        !menu.current.contains(e.target)
-      )
+      if (menu.current && e.target instanceof Node && !menu.current.contains(e.target)) {
         menu.current.open = false;
+      }
     }
+
     document.addEventListener("pointerdown", outside);
+
     return () => document.removeEventListener("pointerdown", outside);
   }, []);
+
   return (
     <details
       className="jam-menu"
       ref={menu}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget))
+        if (!e.currentTarget.contains(e.relatedTarget)) {
           e.currentTarget.open = false;
+        }
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape" && menu.current?.open) {

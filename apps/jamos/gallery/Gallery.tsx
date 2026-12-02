@@ -13,6 +13,7 @@ type AppId = (typeof apps)[number]["id"];
 
 export function Gallery() {
   const [app, setApp] = useState<AppId>("login");
+
   return (
     <Desktop apps={apps} current={app} onLaunch={setApp}>
       {app === "login" && <LoginExample enter={() => setApp("mailbox")} />}

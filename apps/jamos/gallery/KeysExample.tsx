@@ -1,20 +1,17 @@
 import { useState, useRef, useEffect } from "react";
-import {
-  Stack,
-  EmptyState,
-  ActionRow,
-  Button,
-  Table,
-  Dialog,
-} from "@strawberry/ui";
+import { Stack, EmptyState, ActionRow, Button, Table, Dialog } from "@strawberry/ui";
 
 export function KeysExample() {
   const [confirm, setConfirm] = useState(false);
   const [revoked, setRevoked] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
+
   useEffect(() => {
-    if (revoked) status.current?.focus();
+    if (revoked) {
+      status.current?.focus();
+    }
   }, [revoked]);
+
   return (
     <Stack>
       {revoked ? (

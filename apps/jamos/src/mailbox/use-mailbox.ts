@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from "react";
 import useSWR from "swr";
+
 import { RequestError } from "../api";
 import type { MailboxRoute } from "../route";
 import {
@@ -24,12 +25,17 @@ export function useMailbox(
     messageId ? messageUrl(messageId) : null,
     loadMessage,
   );
+
   useMailboxEvents(refreshSession);
+
   const unauthorized = [page.error, detail.error].some(
     (error) => error instanceof RequestError && error.status === 401,
   );
+
   useEffect(() => {
-    if (unauthorized) void refreshSession();
+    if (unauthorized) {
+      void refreshSession();
+    }
   }, [unauthorized, refreshSession]);
 
   const { mutate: reloadFolder } = page;
@@ -38,11 +44,14 @@ export function useMailbox(
     void Promise.all([reloadFolder(), reloadMessage()]);
   }, [reloadFolder, reloadMessage]);
 
-  const owner =
-    folder === "inbox" ? detail.data?.recipient_id : detail.data?.sender_id;
+  const owner = folder === "inbox" ? detail.data?.recipient_id : detail.data?.sender_id;
   let error: string | undefined;
-  if (page.error) error = "Could not open this folder.";
-  else if (detail.error || (detail.data && owner !== userId))
+
+  if (page.error) {
+    error = "Could not open this folder.";
+  } else if (detail.error || (detail.data && owner !== userId)) {
     error = "Could not open this message.";
+  }
+
   return { page: page.data, message: detail.data, error, reload };
 }

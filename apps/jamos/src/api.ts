@@ -14,7 +14,11 @@ async function send(path: string, init?: RequestInit) {
     credentials: "include",
     cache: "no-store",
   });
-  if (!response.ok) throw new RequestError(response.status);
+
+  if (!response.ok) {
+    throw new RequestError(response.status);
+  }
+
   return response;
 }
 
@@ -30,6 +34,10 @@ export function write(
   signal?: AbortSignal,
 ) {
   const headers = new Headers({ "x-csrf-token": csrf });
-  if (body) headers.set("content-type", "application/json");
+
+  if (body) {
+    headers.set("content-type", "application/json");
+  }
+
   return send(path, { method, headers, signal, body: body && JSON.stringify(body) });
 }

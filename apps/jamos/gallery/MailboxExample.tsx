@@ -28,28 +28,25 @@ const messages = {
   ],
   sent: [{ id: "away", title: "Desk", preview: "On my way!", time: "09:12" }],
 };
+
 export function MailboxExample() {
   const [folder, setFolder] = useState<keyof typeof messages>("inbox");
   const [selection, setSelection] = useState({ inbox: "coffee", sent: "away" });
   const rows = messages[folder];
   const message = rows.find((item) => item.id === selection[folder]);
-  if (!message)
+
+  if (!message) {
     throw new Error("Select a message from the current specimen folder.");
+  }
+
   return (
     <WindowFrame title="Mailbox">
-      <Tabs
-        label="Folders"
-        options={folders}
-        value={folder}
-        onChange={setFolder}
-      >
+      <Tabs label="Folders" options={folders} value={folder} onChange={setFolder}>
         <ListDetail
           label={folder === "inbox" ? "Received messages" : "Sent messages"}
           items={rows}
           selected={message.id}
-          onSelect={(id) =>
-            setSelection((previous) => ({ ...previous, [folder]: id }))
-          }
+          onSelect={(id) => setSelection((previous) => ({ ...previous, [folder]: id }))}
         >
           <Icon name="mail" />
           <h2>{message.title}</h2>

@@ -12,10 +12,20 @@ async function strawberry(
   await page.route("**/admin/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
+
     if (path.endsWith("/session")) {
-      if (method === "POST") user = "Ada";
-      if (method === "DELETE") user = null;
-      if (method !== "GET") return route.fulfill({ status: 204 });
+      if (method === "POST") {
+        user = "Ada";
+      }
+
+      if (method === "DELETE") {
+        user = null;
+      }
+
+      if (method !== "GET") {
+        return route.fulfill({ status: 204 });
+      }
+
       return route.fulfill({
         json: {
           user: user && { id: user, role: "regular", username: user },
@@ -25,12 +35,18 @@ async function strawberry(
         },
       });
     }
-    if (!user) return route.fulfill({ status: 401 });
-    if (path.endsWith("/events"))
+
+    if (!user) {
+      return route.fulfill({ status: 401 });
+    }
+
+    if (path.endsWith("/events")) {
       return route.fulfill({
         contentType: "text/event-stream",
         body: "retry: 60000\n\n",
       });
+    }
+
     const item = {
       id: "berry",
       phrase_text: phrase,
@@ -39,20 +55,25 @@ async function strawberry(
       sent_at: "2026-12-01T12:00:00Z",
       read_at: readAt,
     };
-    if (path.endsWith("/messages"))
+
+    if (path.endsWith("/messages")) {
       return route.fulfill({ json: { data: [item], next_cursor: null } });
+    }
+
     if (path.endsWith("/read")) {
-      if (
-        method !== "PUT" ||
-        route.request().headers()["x-csrf-token"] !== "fixture"
-      )
+      if (method !== "PUT" || route.request().headers()["x-csrf-token"] !== "fixture") {
         return route.fulfill({ status: 403 });
+      }
+
       receipts++;
       readAt = "2026-12-01T12:05:00Z";
+
       return route.fulfill({ json: { read_at: readAt } });
     }
+
     return route.fulfill({ json: item });
   });
+
   return {
     receiptCount: () => receipts,
     expire: () => {
@@ -93,9 +114,7 @@ test("listing an inbox is read-only until a recipient opens a message", async ({
   await expect(
     page.getByRole("article").getByText("Read", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Berries for Ada Read" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Berries for Ada Read" })).toBeVisible();
 });
 
 test("expiry closes the private detail and preserves the bookmarked route", async ({
@@ -119,14 +138,10 @@ test("expiry closes the private detail and preserves the bookmarked route", asyn
   await expect(page).toHaveURL(/\/mailbox\/inbox\/berry$/);
 });
 
-test("a message in the wrong folder cannot create a read receipt", async ({
-  page,
-}) => {
+test("a message in the wrong folder cannot create a read receipt", async ({ page }) => {
   const api = await strawberry(page, "Ada");
   await page.goto("/mailbox/sent/berry");
-  await expect(page.getByRole("alert")).toHaveText(
-    "Could not open this message.",
-  );
+  await expect(page.getByRole("alert")).toHaveText("Could not open this message.");
   await expect(page.getByRole("article")).toHaveCount(0);
   expect(api.receiptCount()).toBe(0);
 });

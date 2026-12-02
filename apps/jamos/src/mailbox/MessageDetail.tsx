@@ -21,23 +21,29 @@ function ReadReceipt({
 }: Pick<Props, "csrf" | "onRead" | "refreshSession"> & { id: string }) {
   const { trigger, error } = useSWRMutation(
     id,
-    (messageId: string, { arg }: { arg?: AbortSignal }) =>
-      markRead(messageId, csrf, arg),
+    (messageId: string, { arg }: { arg?: AbortSignal }) => markRead(messageId, csrf, arg),
     {
       throwOnError: false,
       onSuccess: () => onRead(),
       onError: (error: unknown) => {
-        if (error instanceof RequestError && [401, 403].includes(error.status))
+        if (error instanceof RequestError && [401, 403].includes(error.status)) {
           void refreshSession();
+        }
       },
     },
   );
+
   useEffect(() => {
     const controller = new AbortController();
     void trigger(controller.signal);
+
     return () => controller.abort();
   }, [id, trigger]);
-  if (!error) return null;
+
+  if (!error) {
+    return null;
+  }
+
   return (
     <>
       <p role="alert">Could not save the read receipt.</p>

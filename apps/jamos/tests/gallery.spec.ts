@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+
 test("logon validation and mailbox keyboard navigation", async ({ page }) => {
   await page.goto("/");
   const form = page.locator("form");
@@ -29,9 +30,7 @@ test("confirmation starts on Cancel, restores focus and revokes only on confirma
   await expect(trigger).toBeFocused();
   await trigger.click();
   await modal.getByRole("button", { name: "Revoke key", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Desk display key revoked.",
-  );
+  await expect(page.getByRole("status")).toHaveText("Desk display key revoked.");
 });
 test("states and message selection fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });

@@ -4,7 +4,11 @@ import { JamOS } from "./JamOS";
 import "@strawberry/ui/theme.css";
 
 const root = document.getElementById("root");
-if (!root) throw new Error("JamOS requires a root element.");
+
+if (!root) {
+  throw new Error("JamOS requires a root element.");
+}
+
 createRoot(root).render(
   <StrictMode>
     <JamOS />

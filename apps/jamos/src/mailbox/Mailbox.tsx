@@ -17,6 +17,7 @@ const folders = [
   { value: "inbox", label: "Inbox" },
   { value: "sent", label: "Sent" },
 ] as const;
+
 type Props = {
   route: MailboxRoute;
   userId: string;
@@ -29,6 +30,7 @@ type ContentsProps = Pick<Props, "route" | "csrf" | "refreshSession"> & {
   message?: Message;
   onRead: () => void;
 };
+
 function FolderContents({
   route,
   csrf,
@@ -38,6 +40,7 @@ function FolderContents({
   refreshSession,
 }: ContentsProps) {
   const entries = page?.data ?? [];
+
   if (!message && entries.length === 0) {
     return (
       <Pane>
@@ -47,12 +50,14 @@ function FolderContents({
       </Pane>
     );
   }
+
   const inbox = route.folder === "inbox";
   const items = entries.map((entry) => ({
     id: entry.id,
     title: entry.phrase_text,
     preview: entry.read_at ? "Read" : "Unread",
   }));
+
   return (
     <ListDetail
       label={inbox ? "Received messages" : "Sent messages"}
@@ -84,18 +89,15 @@ export function Mailbox({ route, userId, csrf, refreshSession }: Props) {
     refreshSession,
   );
   const next = page?.next_cursor;
+
   function changePage(value: string | null) {
     setCursor(value);
     openFolder(route.folder);
   }
+
   return (
     <WindowFrame title="Mailbox">
-      <Tabs
-        label="Folders"
-        options={folders}
-        value={route.folder}
-        onChange={openFolder}
-      >
+      <Tabs label="Folders" options={folders} value={route.folder} onChange={openFolder}>
         {error ? (
           <Pane>
             <p role="alert">{error}</p>
@@ -115,13 +117,9 @@ export function Mailbox({ route, userId, csrf, refreshSession }: Props) {
           <Pane>
             <Stack>
               {cursor && (
-                <Button onClick={() => changePage(null)}>
-                  Newest messages
-                </Button>
+                <Button onClick={() => changePage(null)}>Newest messages</Button>
               )}
-              {next && (
-                <Button onClick={() => changePage(next)}>Older messages</Button>
-              )}
+              {next && <Button onClick={() => changePage(next)}>Older messages</Button>}
             </Stack>
           </Pane>
         )}

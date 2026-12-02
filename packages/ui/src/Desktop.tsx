@@ -3,14 +3,15 @@ import { Icon, type IconName } from "./Icon";
 
 function DesktopClock() {
   const [now, setNow] = useState(() => new Date());
+
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
+
     return () => window.clearInterval(timer);
   }, []);
+
   return (
-    <time>
-      {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-    </time>
+    <time>{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
   );
 }
 
