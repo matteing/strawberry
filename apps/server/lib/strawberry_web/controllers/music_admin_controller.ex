@@ -13,7 +13,7 @@ defmodule StrawberryWeb.MusicAdminController do
   end
 
   def history(conn, params) do
-    case Music.history_page(params) do
+    case Music.history_page(Music.account(conn.assigns.current_user.id), params) do
       {:ok, page} -> render(conn, :history, page: page)
       {:error, :invalid_input} -> send_resp(conn, 422, "Invalid history cursor or limit")
     end
@@ -71,7 +71,7 @@ defmodule StrawberryWeb.MusicAdminController do
   defp read_key(_upload), do: {:error, :invalid_signing_key}
 
   defp show(conn) do
-    account = Music.account()
+    account = Music.account(conn.assigns.current_user.id)
 
     render(conn, :index,
       current_user: conn.assigns.current_user,
@@ -88,7 +88,7 @@ defmodule StrawberryWeb.MusicAdminController do
   defp show_signing_key(conn, error \\ nil) do
     render(conn, :signing_key,
       current_user: conn.assigns.current_user,
-      account: Music.account(),
+      account: Music.account(conn.assigns.current_user.id),
       encryption_ready: Credentials.configured?(),
       error: error
     )

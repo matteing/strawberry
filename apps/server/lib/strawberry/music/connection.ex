@@ -13,7 +13,7 @@ defmodule Strawberry.Music.Connection do
 
   def begin_authorization(%User{role: :superuser, enabled: true} = user, origin) do
     Repo.transact(fn ->
-      account = Music.lock_account()
+      account = Music.lock_account(Music.account(user.id).id)
 
       with {:ok, signing_key} <- signing_key(account),
            {:ok, developer_token} <- AppleClient.developer_token(signing_key, origin) do
@@ -43,7 +43,7 @@ defmodule Strawberry.Music.Connection do
   def begin_authorization(_user, _origin), do: {:error, :forbidden}
 
   def complete_authorization(%User{role: :superuser, enabled: true} = user, nonce, token) do
-    account = Music.account()
+    account = Music.account(user.id)
 
     case attempt_status(account, user, nonce) do
       :complete -> :ok
@@ -55,7 +55,7 @@ defmodule Strawberry.Music.Connection do
   def complete_authorization(_user, _nonce, _token), do: {:error, :forbidden}
 
   def replace_signing_key(%User{role: :superuser, enabled: true} = user, attrs) do
-    account = Music.account()
+    account = Music.account(user.id)
 
     with :ok <- RateLimit.check(:music_key_rotation, user.id),
          {:ok, %{id: id}} when id == user.id <-
@@ -63,7 +63,7 @@ defmodule Strawberry.Music.Connection do
          {:ok, candidate} <- signing_candidate(attrs),
          :ok <- AppleClient.verify_signing_key(candidate),
          {:ok, encrypted} <- Credentials.encrypt(:signing_key, candidate.pem) do
-      activate_signing_key(account.credential_revision, candidate, encrypted)
+      activate_signing_key(account.id, account.credential_revision, candidate, encrypted)
     else
       :error -> {:error, :incorrect_password}
       {:ok, _user} -> {:error, :incorrect_password}
@@ -85,7 +85,7 @@ defmodule Strawberry.Music.Connection do
 
   defp commit_connection(expected_revision, user, nonce, encrypted) do
     case Repo.transact(fn ->
-           account = Music.lock_account()
+           account = Music.lock_account(Music.account(user.id).id)
 
            case attempt_status(account, user, nonce) do
              :complete ->
@@ -114,9 +114,9 @@ defmodule Strawberry.Music.Connection do
     end
   end
 
-  defp activate_signing_key(expected_revision, candidate, encrypted) do
+  defp activate_signing_key(id, expected_revision, candidate, encrypted) do
     Repo.transact(fn ->
-      account = Music.lock_account()
+      account = Music.lock_account(id)
 
       if account.credential_revision == expected_revision do
         restore_poller_with_key(account, candidate, encrypted)

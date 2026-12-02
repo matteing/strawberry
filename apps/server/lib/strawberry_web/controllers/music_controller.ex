@@ -14,7 +14,7 @@ defmodule StrawberryWeb.MusicController do
   plug :authorize
 
   def snapshot(conn, %{"view" => "bar"}) do
-    snapshot = Snapshot.build(Music.account())
+    snapshot = Snapshot.build(Music.account(conn.assigns.actor.user_id))
     fields = ~w(id name artist artwork_url)
     playback = snapshot.current.playback
     current = if playback, do: %{track: Map.take(playback.track, fields)}
@@ -26,12 +26,16 @@ defmodule StrawberryWeb.MusicController do
     })
   end
 
-  def snapshot(conn, _), do: json(conn, Snapshot.build(Music.account()))
-  def current(conn, _), do: json(conn, Snapshot.build(Music.account()).current)
-  def recent(conn, _), do: json(conn, Snapshot.build(Music.account()).recent)
+  def snapshot(conn, _), do: json(conn, Snapshot.build(Music.account(conn.assigns.actor.user_id)))
+
+  def current(conn, _),
+    do: json(conn, Snapshot.build(Music.account(conn.assigns.actor.user_id)).current)
+
+  def recent(conn, _),
+    do: json(conn, Snapshot.build(Music.account(conn.assigns.actor.user_id)).recent)
 
   def bar_scene(conn, %{"track_id" => id}) when is_binary(id) and byte_size(id) in 1..256 do
-    snapshot = Snapshot.build(Music.account())
+    snapshot = Snapshot.build(Music.account(conn.assigns.actor.user_id))
     current = snapshot.current.playback
 
     visible =
@@ -58,7 +62,7 @@ defmodule StrawberryWeb.MusicController do
   def bar_scene(conn, _), do: ErrorJSON.send(conn, 422)
 
   def history(conn, params) do
-    case Music.history_page(params) do
+    case Music.history_page(Music.account(conn.assigns.actor.user_id), params) do
       {:ok, page} -> json(conn, page)
       {:error, :invalid_input} -> ErrorJSON.send(conn, 422)
     end

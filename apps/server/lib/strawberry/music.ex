@@ -14,30 +14,39 @@ defmodule Strawberry.Music do
 
   alias Strawberry.Repo
 
-  @account_id 1
   @polling_statuses [:scheduled, :healthy, :degraded]
   @runnable_states ~w(available scheduled executing retryable suspended)
 
-  def account, do: Repo.get!(Account, @account_id)
+  def account(owner_id) do
+    Repo.get_by(Account, owner_id: owner_id) || create_account(owner_id)
+  end
 
-  def history(limit \\ 25) do
+  defp create_account(owner_id) do
+    Repo.insert!(%Account{owner_id: owner_id}, on_conflict: :nothing, conflict_target: :owner_id)
+    Repo.get_by!(Account, owner_id: owner_id)
+  end
+
+  def topic(owner_id), do: "music:snapshots:" <> owner_id
+
+  def history(%Account{id: id}, limit \\ 25) do
     Repo.all(
       from listen in Listen,
-        where: listen.account_id == @account_id,
+        where: listen.account_id == ^id,
         order_by: [desc: listen.observed_at, desc: listen.id],
         limit: ^limit,
         preload: [:track]
     )
   end
 
-  def history_page(%{"limit" => limit}) when not is_binary(limit), do: {:error, :invalid_input}
+  def history_page(_account, %{"limit" => limit}) when not is_binary(limit),
+    do: {:error, :invalid_input}
 
-  def history_page(params) do
+  def history_page(%Account{id: id}, params) do
     with {limit, ""} when limit in 1..100 <- Integer.parse(params["limit"] || "25"),
          {:ok, cursor} <- history_cursor(params["cursor"]) do
       query =
         from l in Listen,
-          where: l.account_id == @account_id,
+          where: l.account_id == ^id,
           order_by: [desc: l.observed_at, desc: l.id],
           preload: [:track],
           limit: ^(limit + 1)
@@ -161,12 +170,13 @@ defmodule Strawberry.Music do
     end)
   end
 
-  def repair_poll(now \\ DateTime.utc_now()) do
+  def repair_poll(id, now \\ DateTime.utc_now()) do
     Repo.transact(fn ->
-      account = lock_account()
-      job = if account.pending_job_id, do: Repo.get(Oban.Job, account.pending_job_id)
+      account = lock_account(id)
+      job = if account && account.pending_job_id, do: Repo.get(Oban.Job, account.pending_job_id)
 
-      if account.status in @polling_statuses and due?(account, now) and not runnable?(job) do
+      if account &&
+           (account.status in @polling_statuses and due?(account, now) and not runnable?(job)) do
         schedule_poll(account, %{status: :degraded}, now)
       else
         {:ok, account}
@@ -176,8 +186,8 @@ defmodule Strawberry.Music do
 
   # Acquire inside Repo.transact/1 so the row stays locked through the caller's writes.
   @doc false
-  def lock_account,
-    do: Repo.one!(from account in Account, where: account.id == @account_id, lock: "FOR UPDATE")
+  def lock_account(id),
+    do: Repo.one(from account in Account, where: account.id == ^id, lock: "FOR UPDATE")
 
   # Requires the account row lock and its enclosing transaction so the job and account
   # advance to the next generation together.
@@ -199,11 +209,11 @@ defmodule Strawberry.Music do
          operation
        ) do
     Repo.transact(fn ->
-      account = lock_account()
+      account = lock_account(id)
 
       # The Apple request runs outside this lock. A reconnect or repair can replace the
       # pending job in the meantime, so check again before accepting any outcome.
-      if account.id == id and account.generation == generation and
+      if not is_nil(account) and account.generation == generation and
            account.pending_job_id == job_id and account.status in @polling_statuses do
         operation.(account)
       else
@@ -215,11 +225,16 @@ defmodule Strawberry.Music do
   defp store_listen(_account, nil, _observed_at), do: :ok
 
   defp store_listen(account, track, observed_at) do
-    catalog_track = %Track{apple_id: track["id"], apple_type: track["type"], metadata: track}
+    catalog_track = %Track{
+      account_id: account.id,
+      apple_id: track["id"],
+      apple_type: track["type"],
+      metadata: track
+    }
 
     with {:ok, track} <-
            Repo.insert(catalog_track,
-             conflict_target: [:apple_type, :apple_id],
+             conflict_target: [:account_id, :apple_type, :apple_id],
              on_conflict: {:replace, [:metadata]},
              returning: true
            ),
@@ -269,7 +284,7 @@ defmodule Strawberry.Music do
     if publish? do
       with {:ok, updated} <-
              Repo.update(Ecto.Changeset.put_change(changes, :revision, account.revision + 1)),
-           {:ok, _job} <- Oban.insert(PublishSnapshot.new(%{})) do
+           {:ok, _job} <- Oban.insert(PublishSnapshot.new(%{account_id: account.id})) do
         {:ok, updated}
       end
     else

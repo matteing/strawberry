@@ -3,27 +3,16 @@ defmodule StrawberryWeb.ServiceStatusTest do
   alias Strawberry.{Music, Repo}
   alias Strawberry.Music.{Artwork, CheckMotionArtwork, DecoderCheck}
 
-  test "public snapshot distinguishes automatic retries from owner action", %{conn: conn} do
-    set_state = fn state ->
-      Music.account() |> Ecto.Changeset.change(status: state) |> Repo.update!()
-    end
+  test "public status excludes individual owners' connection states", %{conn: conn} do
+    {:ok, owner} =
+      Strawberry.Accounts.bootstrap_user(:superuser, "status-owner", "local-test-password")
 
-    # Reload on each change so Ecto always compares against the persisted state.
-    set_state.(:degraded)
-    resp = get(conn, ~p"/status")
-    assert get_resp_header(resp, "cache-control") == ["no-store"]
+    Music.account(owner.id)
+    |> Ecto.Changeset.change(status: :needs_reauthorization)
+    |> Repo.update!()
 
-    assert %{"services" => [%{"id" => "music", "state" => "retrying", "notices" => []}]} =
-             json_response(resp, 200)
-
-    set_state.(:needs_reauthorization)
-    assert %{"state" => "paused", "notices" => [notice]} = service(conn)
-    assert Map.keys(notice) |> Enum.sort() == ~w(code id message)
-    assert notice["code"] == "owner_action_required"
-    refute notice["message"] =~ "grant"
-    assert [^notice] = service(conn)["notices"]
-    set_state.(:healthy)
-    assert service(conn)["notices"] == []
+    assert %{"state" => "healthy", "notices" => []} = service(conn)
+    assert get_resp_header(get(conn, ~p"/status"), "cache-control") == ["no-store"]
   end
 
   test "three independent failures open a notice; overlapping issues recover independently", %{

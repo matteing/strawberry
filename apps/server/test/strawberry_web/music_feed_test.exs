@@ -37,9 +37,9 @@ defmodule StrawberryWeb.MusicFeedTest do
     assert json_response(post(bearer(ctx.writer), "/v1/music/socket-token"), 403)
   end
 
-  test "recent data has a separate deadline, a bounded size and a public projection" do
+  test "recent data has a separate deadline, a bounded size and a public projection", ctx do
     now = DateTime.utc_now()
-    account = %{Music.account() | last_success_at: now, recent: %{"tracks" => []}}
+    account = %{Music.account(ctx.admin.id) | last_success_at: now, recent: %{"tracks" => []}}
 
     assert %{recent: %{unavailable: false, stale: false, tracks: []}} =
              Snapshot.build(account, now)
@@ -65,6 +65,7 @@ defmodule StrawberryWeb.MusicFeedTest do
 
     track =
       Repo.insert!(%Track{
+        account_id: Music.account(ctx.admin.id).id,
         apple_id: "t",
         apple_type: "songs",
         metadata: %{"name" => "Archive song"}
@@ -72,7 +73,7 @@ defmodule StrawberryWeb.MusicFeedTest do
 
     listen = fn generation ->
       Repo.insert!(%Listen{
-        account_id: 1,
+        account_id: Music.account(ctx.admin.id).id,
         track_id: track.id,
         generation: generation,
         observed_at: now
@@ -121,6 +122,36 @@ defmodule StrawberryWeb.MusicFeedTest do
     assert :error = connect_ticket(ticket)
   end
 
+  test "keys, backoffice sessions and realtime tickets stay on their owner's feed", ctx do
+    {:ok, other} = Accounts.bootstrap_user(:superuser, "second-listener", "local-test-password")
+    {:ok, {_, token}} = Accounts.create_key(other, "music", "read_write", "Second device", "90")
+    {:ok, actor} = Accounts.authenticate_key(token)
+    {:ok, socket} = connect_ticket(MusicSocket.ticket(actor).token)
+    {:ok, baseline, channel} = subscribe_and_join(socket, "music:public")
+    assert baseline.recent.tracks == []
+
+    account = Music.account(ctx.admin.id)
+
+    {:ok, _} =
+      Repo.transact(fn ->
+        Music.update_account(Music.lock_account(account.id), %{
+          last_success_at: DateTime.utc_now(),
+          recent: %{"tracks" => [%{"name" => "Private track"}]}
+        })
+      end)
+
+    assert :ok = PublishSnapshot.perform(%Oban.Job{args: %{"account_id" => account.id}})
+    refute_push "snapshot", _, 60
+    assert Process.alive?(channel.channel_pid)
+    assert %{"tracks" => []} = json_response(get(bearer(token), "/v1/music/recent"), 200)
+
+    assert %{"tracks" => [%{"name" => "Private track"}]} =
+             json_response(get(bearer(ctx.website), "/v1/music/recent"), 200)
+
+    other_session = init_test_session(ctx.conn, %{session_token: Accounts.create_session(other)})
+    refute html_response(get(other_session, "/admin/music/connection"), 200) =~ "Private track"
+  end
+
   test "a committed update advances the channel, rejects older revisions and expires without another poll",
        ctx do
     %{"token" => ticket} = json_response(post(bearer(ctx.website), "/v1/music/socket-token"), 200)
@@ -130,7 +161,7 @@ defmodule StrawberryWeb.MusicFeedTest do
 
     {:ok, _} =
       Repo.transact(fn ->
-        Music.update_account(Music.lock_account(), %{
+        Music.update_account(Music.lock_account(Music.account(ctx.admin.id).id), %{
           status: :healthy,
           last_success_at: now,
           recent: %{"tracks" => [%{"name" => "Song"}]},
