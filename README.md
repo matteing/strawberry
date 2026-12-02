@@ -40,6 +40,10 @@ Build both artifacts with `mise run build` or just the Paper JAR with `mise run 
 
 [Connect a Minecraft server](integrations/minecraft/paper/README.md)
 
+## JamOS interface kit
+
+Run `mise run ui:install` and `mise run ui:gallery` from the root to open the React gallery with local sample data. The gallery uses the same package entry point as JamOS apps. [Illustrated interface guidelines](docs/hig/README.md)
+
 ## Why Strawberry?
 
 Idk, it's a tasty fruit. It's wholesome.

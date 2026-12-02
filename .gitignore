@@ -10,3 +10,8 @@
 # Native integration builds
 /integrations/**/.gradle/
 /integrations/**/build/
+
+# JavaScript workspaces
+node_modules/
+/apps/jamos/gallery/dist/
+/test-results/
