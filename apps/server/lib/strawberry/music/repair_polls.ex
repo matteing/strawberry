@@ -8,7 +8,12 @@ defmodule Strawberry.Music.RepairPolls do
   def perform(_job) do
     ids =
       Repo.all(
-        from a in Account, where: a.status in [:scheduled, :healthy, :degraded], select: a.id
+        from a in Account,
+          join: u in Strawberry.Accounts.User,
+          on: u.id == a.owner_id,
+          where:
+            u.enabled and u.role == :superuser and a.status in [:scheduled, :healthy, :degraded],
+          select: a.id
       )
 
     Enum.reduce_while(ids, :ok, fn id, :ok ->

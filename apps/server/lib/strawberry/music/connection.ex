@@ -5,6 +5,8 @@ defmodule Strawberry.Music.Connection do
 
   @nonce_lifetime 300
 
+  def signing_key(nil), do: {:error, :forbidden}
+
   def signing_key(account) do
     with {:ok, pem} <- Credentials.decrypt(:signing_key, account.signing_key) do
       {:ok, %{team_id: account.team_id, key_id: account.key_id, pem: pem}}
@@ -118,7 +120,7 @@ defmodule Strawberry.Music.Connection do
     Repo.transact(fn ->
       account = Music.lock_account(id)
 
-      if account.credential_revision == expected_revision do
+      if account && account.credential_revision == expected_revision do
         restore_poller_with_key(account, candidate, encrypted)
       else
         {:error, :stale_attempt}
@@ -164,7 +166,8 @@ defmodule Strawberry.Music.Connection do
     })
   end
 
-  defp attempt_status(account, user, nonce) when is_binary(nonce) and byte_size(nonce) == 43 do
+  defp attempt_status(%{} = account, user, nonce)
+       when is_binary(nonce) and byte_size(nonce) == 43 do
     cond do
       account.authorization_user_id != user.id or is_nil(account.authorization_digest) ->
         :invalid

@@ -4,6 +4,19 @@ defmodule StrawberryWeb.JamOSTest do
   @origin "https://my.matteing.com"
   @session "/admin/api/session"
 
+  test "credential writes reject query parameters even alongside a body", %{conn: conn} do
+    {:ok, owner} = Accounts.bootstrap_user(:superuser, "body-only", "test-only-password")
+    conn = init_test_session(conn, %{session_token: Accounts.create_session(owner)})
+
+    for {path, field} <- [
+          {@session, "password"},
+          {"/admin/api/music/connection/signing-key", "signing_key"},
+          {"/admin/api/music/connection/complete", "music_user_token"}
+        ] do
+      assert response(post(conn, path <> "?" <> field <> "=test", %{field => "test"}), 400)
+    end
+  end
+
   test "only the JamOS origin receives credentialed access", %{conn: conn} do
     allowed = options(put_req_header(conn, "origin", @origin), @session)
     assert response(allowed, 204) == ""

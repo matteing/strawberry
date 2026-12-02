@@ -6,6 +6,10 @@ defmodule StrawberryWeb.BrowserMusicController do
 
   plug :require_superuser
 
+  plug StrawberryWeb.CredentialQuery,
+       ~w(password signing_key nonce music_user_token)
+       when action in [:complete_authorization, :save_key]
+
   def settings(conn, _) do
     account = Music.account(conn.assigns.actor.id)
 
@@ -26,8 +30,8 @@ defmodule StrawberryWeb.BrowserMusicController do
     begin_attempt(conn, origin)
   end
 
-  def save_key(conn, params) do
-    case Connection.replace_signing_key(conn.assigns.actor, params) do
+  def save_key(conn, _) do
+    case Connection.replace_signing_key(conn.assigns.actor, conn.body_params) do
       {:ok, _} -> send_resp(conn, 204, "")
       {:error, reason} -> auth_error(conn, reason)
     end
@@ -40,11 +44,11 @@ defmodule StrawberryWeb.BrowserMusicController do
     end
   end
 
-  def complete_authorization(conn, params) do
+  def complete_authorization(conn, _) do
     case Connection.complete_authorization(
            conn.assigns.actor,
-           params["nonce"],
-           params["music_user_token"]
+           conn.body_params["nonce"],
+           conn.body_params["music_user_token"]
          ) do
       :ok -> json(conn, %{status: "scheduled"})
       {:error, reason} -> auth_error(conn, reason)

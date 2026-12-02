@@ -3,6 +3,8 @@ defmodule StrawberryWeb.BrowserSessionController do
   alias Strawberry.{Accounts, Apps}
   alias StrawberryWeb.BrowserSession
 
+  plug StrawberryWeb.CredentialQuery, ~w(username password) when action == :create
+
   def show(conn, _) do
     session =
       case Accounts.active_session(get_session(conn, :session_token)) do
@@ -23,8 +25,8 @@ defmodule StrawberryWeb.BrowserSessionController do
     json(conn, Map.put(session, :csrf, Plug.CSRFProtection.get_csrf_token()))
   end
 
-  def create(conn, params) do
-    case BrowserSession.sign_in(conn, params) do
+  def create(conn, _) do
+    case BrowserSession.sign_in(conn, conn.body_params) do
       {:ok, conn} ->
         send_resp(conn, 204, "")
 

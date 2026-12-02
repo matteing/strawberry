@@ -10,9 +10,8 @@ defmodule StrawberryWeb.DeviceSocket do
   channel "mailbox:*", StrawberryWeb.AppChannel
 
   @impl true
-  def connect(_params, socket, %{auth_token: token, peer_data: %{address: address}}) do
-    with :ok <- RateLimit.check(:api_ip, address),
-         {:ok, actor} <- Accounts.authenticate_key(token),
+  def connect(_params, socket, %{auth_token: token}) do
+    with {:ok, actor} <- Accounts.authenticate_key(token),
          :ok <- RateLimit.check(:api_key, actor.key_id) do
       {:ok, assign(socket, :actor, actor)}
     else

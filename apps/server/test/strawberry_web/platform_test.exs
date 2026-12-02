@@ -118,6 +118,33 @@ defmodule StrawberryWeb.PlatformTest do
     assert Repo.aggregate(KeyEvent, :count) == 0
   end
 
+  test "Fly proxy client addresses share one REST and socket budget per client", %{conn: conn} do
+    previous = Application.fetch_env(:strawberry, :fly_proxy)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:strawberry, :fly_proxy, value)
+        :error -> Application.delete_env(:strawberry, :fly_proxy)
+      end
+    end)
+
+    headers = put_req_header(conn, "fly-client-ip", "192.0.2.142")
+    Application.put_env(:strawberry, :fly_proxy, false)
+    assert StrawberryWeb.ClientIP.prepare(headers).remote_ip == conn.remote_ip
+    Application.put_env(:strawberry, :fly_proxy, true)
+    assert StrawberryWeb.ClientIP.prepare(headers).remote_ip == {192, 0, 2, 142}
+    invalid = put_req_header(conn, "fly-client-ip", "invalid")
+    assert StrawberryWeb.ClientIP.prepare(invalid).remote_ip == conn.remote_ip
+    for _ <- 1..300, do: assert(:ok == Strawberry.RateLimit.check(:api_ip, {192, 0, 2, 142}))
+
+    for path <- ["/socket/websocket", "/music-socket/websocket", "/v1/music/current"] do
+      assert get(headers, path).status == 429
+    end
+
+    assert get(put_req_header(conn, "fly-client-ip", "192.0.2.143"), "/v1/music/current").status ==
+             401
+  end
+
   test "rate limits an active key separately from other keys", %{conn: conn, user: user} do
     {:ok, {_, token}} = Accounts.create_key(user, "mailbox", "read_write", "Desk", "never")
     {:ok, {_, second_token}} = Accounts.create_key(user, "mailbox", "read_write", "Other", "90")

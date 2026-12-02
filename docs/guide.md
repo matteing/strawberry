@@ -101,7 +101,9 @@ The Music screen shows poll health, the estimated current track while fresh, and
 
 Supply `DATABASE_URL` and `SECRET_KEY_BASE` securely. Set `PHX_HOST` to your hostname, `PORT` to the internal HTTP port, and `PHX_SERVER=true` on the web process. Production trusts `X-Forwarded-Proto` for HTTPS detection. The ingress must overwrite that header, and only trusted proxies should be able to reach the origin listener.
 
-Rate limits are per Strawberry node. HTTP API and login IP buckets use `conn.remote_ip`. The device and Music WebSocket handshakes use the transport peer address. The application takes no client IP from forwarded headers. If the proxy is the network peer, clients behind it share the IP bucket, including the API IP budget across REST and WebSocket handshakes.
+Use `Strawberry.Accounts.change_role/2` and `disable_user/1` for access changes. Both invalidate browser sessions and disconnect device transports. Demotion or disablement stops Music polling and clears the stored Apple user grant. A returning operator must authorize Apple Music again. JamOS sends login and Music credentials in the request body. Credential fields in the query string receive HTTP 400.
+
+Rate limits are per Strawberry node. On Fly, the IPv4-only HTTP listener uses Fly Proxy’s overwritten Fly-Client-IP header for login, REST and WebSocket handshake limits. Keep the listener behind Fly Proxy when enabling STRAWBERRY_FLY_PROXY. Other deployments use the network peer. Username and API-key limits apply separately.
 
 Before treating these as per-client limits, verify the deployed proxy chain and origin access controls, confirm how ingress handles client-supplied forwarding headers, and record the peer addresses Strawberry sees from two distinct clients over REST and both WebSocket paths. Any future client IP handling needs an explicit trusted proxy boundary and consistent identity for HTTP and WebSocket limits.
 

@@ -12,22 +12,28 @@ defmodule StrawberryWeb.Endpoint do
     secure: Application.compile_env(:strawberry, :secure_cookies, false)
   ]
 
-  socket "/live", Phoenix.LiveView.Socket,
+  socket "/live", StrawberryWeb.TasksSocket,
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
   socket "/music-socket", StrawberryWeb.MusicSocket,
     auth_token: true,
     websocket: [
-      connect_info: [:peer_data],
       check_origin: {StrawberryWeb.MusicSocket, :allowed_origin?, []}
     ],
     longpoll: false
 
   socket "/socket", StrawberryWeb.DeviceSocket,
     auth_token: true,
-    websocket: [connect_info: [:peer_data], check_origin: true],
+    websocket: [check_origin: true],
     longpoll: false
+
+  # Phoenix dispatches socket upgrades before ordinary endpoint plugs.
+  @impl Plug
+  def call(conn, opts) do
+    conn = StrawberryWeb.ClientIP.prepare(conn)
+    if conn.halted, do: conn, else: super(conn, opts)
+  end
 
   # Serve at "/" the static files from "priv/static" directory.
   #

@@ -8,6 +8,7 @@ primary_region = "iad"
   release_command = """/app/bin/strawberry eval 'Strawberry.Release.migrate()'"""
 
 [env]
+  STRAWBERRY_FLY_PROXY = "true"
   PHX_HOST = "jam.matteing.com"
   PORT = "8080"
   MUSIC_WEBSITE_ORIGIN = "https://matteing.com"

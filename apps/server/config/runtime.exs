@@ -119,17 +119,17 @@ if config_env() == :prod do
       """
 
   host = System.fetch_env!("PHX_HOST")
+  fly_proxy = System.get_env("STRAWBERRY_FLY_PROXY") == "true"
+  config :strawberry, :fly_proxy, fly_proxy
 
   config :strawberry, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
   config :strawberry, StrawberryWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
-      # Enable IPv6 and bind on all interfaces.
-      # Set it to  {0, 0, 0, 0, 0, 0, 0, 1} for local network only access.
-      # See the documentation on https://bandit.hexdocs.pm/Bandit.html#t:options/0
-      # for details about using IPv6 vs IPv4 and loopback vs public addresses.
-      ip: {0, 0, 0, 0, 0, 0, 0, 0}
+      # Fly Proxy reaches the Machine over IPv4. Keep direct private IPv6
+      # traffic off the listener that trusts Fly's overwritten client header.
+      ip: if(fly_proxy, do: {0, 0, 0, 0}, else: {0, 0, 0, 0, 0, 0, 0, 0})
     ],
     secret_key_base: secret_key_base
 

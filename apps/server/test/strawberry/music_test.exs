@@ -87,6 +87,22 @@ defmodule Strawberry.MusicTest do
     assert owner_account().pending_job_id == state.pending_job_id
   end
 
+  test "disabling an owner fences an in-flight poll and prevents repair", ctx do
+    connect_account(ctx)
+    job = pending_job()
+    now = DateTime.utc_now()
+    assert {:ok, account} = Music.start_poll(job, now)
+    assert :ok = Accounts.disable_user(ctx.admin)
+    assert {:error, :obsolete} = Music.record_poll(job, [], now, now)
+    assert {:error, :obsolete} = Music.start_poll(job, now)
+    assert {:ok, nil} = Music.repair_poll(account.id)
+    suspended = owner_account()
+    assert is_nil(suspended.user_token)
+    assert is_nil(suspended.pending_job_id)
+    assert suspended.generation > account.generation
+    assert suspended.status == :needs_reauthorization
+  end
+
   test "JamOS connection settings, sign-in and key rotation use the owner session", ctx do
     path = "/admin/api/music/connection"
     conn = init_test_session(ctx.conn, %{session_token: Accounts.create_session(ctx.admin)})

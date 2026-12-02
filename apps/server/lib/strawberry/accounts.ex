@@ -67,13 +67,22 @@ defmodule Strawberry.Accounts do
 
   def delete_session(_), do: :ok
 
-  def disable_user(%User{id: user_id}) do
+  def disable_user(user), do: update_access(user, enabled: false)
+
+  def change_role(user, role) when role in [:regular, :superuser],
+    do: update_access(user, role: role)
+
+  defp update_access(%User{id: user_id}, changes) do
     result =
       Repo.transact(fn ->
         {count, _} =
-          Repo.update_all(from(user in User, where: user.id == ^user_id), set: [enabled: false])
+          Repo.update_all(from(user in User, where: user.id == ^user_id), set: changes)
 
         if count == 1 do
+          if changes[:enabled] == false or changes[:role] == :regular do
+            Strawberry.Music.suspend_owner(user_id)
+          end
+
           {_, digests} =
             Repo.delete_all(
               from session in Session, where: session.user_id == ^user_id, select: session.digest

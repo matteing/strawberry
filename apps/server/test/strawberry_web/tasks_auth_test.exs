@@ -76,6 +76,26 @@ defmodule StrawberryWeb.TasksAuthTest do
     assert {:error, {:redirect, %{to: "https://my.matteing.com/tasks"}}} = live(rendered)
   end
 
+  test "demotion invalidates the live dashboard and its browser session", %{conn: conn} do
+    start_metrics()
+    {owner, token} = session(conn, :superuser)
+    {:ok, view, _} = live(owner, "/admin/tasks")
+    assert :ok = Accounts.change_role(Accounts.session_user(token), :regular)
+    assert_redirect(view, "https://my.matteing.com/tasks")
+    assert is_nil(Accounts.session_user(token))
+  end
+
+  test "the transport checks the current role before dispatching component events", %{conn: conn} do
+    {_owner, token} = session(conn, :superuser)
+    info = %{session: %{"session_token" => token}}
+    {:ok, socket} = StrawberryWeb.TasksSocket.connect(%{}, %Phoenix.Socket{}, info)
+    Accounts.session_user(token) |> Ecto.Changeset.change(role: :regular) |> Repo.update!()
+    state = {%{}, socket}
+
+    assert {:stop, {:shutdown, :unauthorized}, ^state} =
+             StrawberryWeb.TasksSocket.handle_in({"", opcode: :text}, state)
+  end
+
   test "logging out closes an already connected Tasks dashboard", %{conn: conn} do
     start_metrics()
     {owner, _token} = session(conn, :superuser)

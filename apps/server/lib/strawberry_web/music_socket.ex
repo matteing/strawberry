@@ -1,7 +1,7 @@
 defmodule StrawberryWeb.MusicSocket do
   @moduledoc "Browser transport limited to music snapshots and a short-lived ticket."
   use Phoenix.Socket, log: false
-  alias Strawberry.{Accounts, RateLimit}
+  alias Strawberry.Accounts
   alias Strawberry.Access
   alias StrawberryWeb.Endpoint
 
@@ -29,9 +29,8 @@ defmodule StrawberryWeb.MusicSocket do
     do: URI.to_string(uri) == Application.fetch_env!(:strawberry, :music_website_origin)
 
   @impl true
-  def connect(_, socket, %{auth_token: token, peer_data: %{address: ip}}) when is_binary(token) do
-    with :ok <- RateLimit.check(:api_ip, ip),
-         {:ok, {key_id, expires}} <-
+  def connect(_, socket, %{auth_token: token}) when is_binary(token) do
+    with {:ok, {key_id, expires}} <-
            Phoenix.Token.verify(Endpoint, @salt, token, max_age: @lifetime),
          true <- expires > System.system_time(:millisecond),
          {:ok, actor} <- Accounts.refresh_key(key_id),

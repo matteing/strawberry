@@ -170,6 +170,22 @@ defmodule Strawberry.Music do
     end)
   end
 
+  # Called in the access-change transaction. In-flight workers check this generation
+  # again before committing and a future reconnect must obtain a fresh grant.
+  def suspend_owner(owner_id) do
+    Repo.update_all(from(a in Account, where: a.owner_id == ^owner_id),
+      set: [
+        status: :needs_reauthorization,
+        user_token: nil,
+        authorization_digest: nil,
+        pending_job_id: nil,
+        next_due_at: nil,
+        verified_at: nil
+      ],
+      inc: [generation: 1, credential_revision: 1, revision: 1]
+    )
+  end
+
   def repair_poll(id, now \\ DateTime.utc_now()) do
     Repo.transact(fn ->
       account = lock_account(id)
@@ -187,7 +203,14 @@ defmodule Strawberry.Music do
   # Acquire inside Repo.transact/1 so the row stays locked through the caller's writes.
   @doc false
   def lock_account(id),
-    do: Repo.one(from account in Account, where: account.id == ^id, lock: "FOR UPDATE")
+    do:
+      Repo.one(
+        from account in Account,
+          join: owner in Strawberry.Accounts.User,
+          on: owner.id == account.owner_id,
+          where: account.id == ^id and owner.enabled and owner.role == :superuser,
+          lock: fragment("FOR UPDATE OF ?", account)
+      )
 
   # Requires the account row lock and its enclosing transaction so the job and account
   # advance to the next generation together.
