@@ -51,7 +51,7 @@ defmodule StrawberryWeb.Layouts do
 
   def signature(assigns) do
     ~H"""
-    <.link href={~p"/"} class="brand"><.icon name="ink-berry" class="size-4" />strawberry</.link>
+    <.link href={~p"/"} class="brand"><.icon name="ink-berry" class="size-6" />strawberry</.link>
     """
   end
 
