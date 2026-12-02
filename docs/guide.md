@@ -120,3 +120,13 @@ Run the music examples with a private `.env.hurl` secrets file containing `music
 ```sh
 hurl --test --variable base_url=http://localhost:4000 --secrets-file .env.hurl test/http/music-feed.hurl
 ```
+
+### Animated album artwork
+
+`GET /v1/music/artwork?albumId=1499378108` returns `standard` and `hq` MP4 URLs for the US Apple Music storefront. Pass a catalog `songId` when a library track has no catalog album ID. The Music website and read scopes can both access this endpoint. The response includes Apple’s `dominantColor` as a hex color when available. Static albums return null clip URLs. If motion lookup fails, Strawberry returns any available clip or color with `retryable: true`. A complete upstream failure returns 503.
+
+Set `HURL_SECRET_music_website_key` to a local Music website key to exercise both lookups against Apple.
+
+```sh
+hurl --test --variable base_url=http://localhost:4000 test/http/live/music-artwork.hurl
+```

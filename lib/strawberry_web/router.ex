@@ -52,6 +52,7 @@ defmodule StrawberryWeb.Router do
   scope "/v1", StrawberryWeb do
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
+    get "/music/artwork", MusicArtworkController, :show
     get "/music/current", MusicController, :current
     get "/music/recent", MusicController, :recent
     get "/music/history", MusicController, :history
