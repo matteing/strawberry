@@ -191,6 +191,34 @@ defmodule Strawberry.MusicTest do
     assert length(Music.history()) == 3
   end
 
+  test "recent tracks prefer catalog covers and fall back to available artwork", context do
+    connect_account(context)
+    library = %{"url" => "https://example.org/custom", "bgColor" => "111111"}
+    album = %{"url" => "https://example.org/album", "bgColor" => "222222"}
+    catalog = %{"url" => "https://example.org/catalog", "bgColor" => "333333"}
+
+    tracks =
+      for {id, type, album_art, catalog_art} <- [
+            {"library", "library-songs", album, catalog},
+            {"song", "songs", album, nil},
+            {"upload", "library-songs", %{"url" => " "}, nil}
+          ] do
+        song(id)
+        |> Map.put("type", type)
+        |> put_in(["attributes", "artwork"], library)
+        |> Map.put("relationships", %{
+          "albums" => %{"data" => [%{"attributes" => %{"artwork" => album_art}}]},
+          "catalog" => %{"data" => [%{"attributes" => %{"artwork" => catalog_art}}]}
+        })
+      end
+
+    accept(tracks)
+    assert :ok = PollAccount.perform(pending_job())
+
+    assert Enum.map(Music.account().recent["tracks"], &{&1["artwork_url"], &1["artwork_color"]}) ==
+             Enum.map([catalog, album, library], &{&1["url"], &1["bgColor"]})
+  end
+
   test "malformed track rows and invalid JSON are diagnosed before retrying", context do
     connect_account(context)
     job = pending_job()

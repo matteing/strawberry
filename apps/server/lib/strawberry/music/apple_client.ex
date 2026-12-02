@@ -6,7 +6,7 @@ defmodule Strawberry.Music.AppleClient do
     limit: 30,
     types: "songs,library-songs",
     "include[songs]": "albums",
-    "include[library-songs]": "albums"
+    "include[library-songs]": "albums,catalog"
   ]
 
   def developer_token(%{team_id: team_id, key_id: key_id, pem: pem}, origin \\ nil) do
@@ -150,13 +150,17 @@ defmodule Strawberry.Music.AppleClient do
     if Enum.any?([id, name, artist], &(String.trim(&1) == "")) do
       {:error, "Expected nonempty id, name and artistName"}
     else
-      album = album_reference(row)
+      album = related(row, "albums")
       info = map_or_empty(album["attributes"])
 
+      catalog = related(row, "catalog")
+
       artwork =
-        if is_map(attributes["artwork"]),
-          do: attributes["artwork"],
-          else: map_or_empty(info["artwork"])
+        [nested(catalog, "attributes", "artwork"), info["artwork"], attributes["artwork"]]
+        |> Enum.find(%{}, fn
+          %{"url" => url} when is_binary(url) -> String.trim(url) != ""
+          _ -> false
+        end)
 
       preview = first_map(attributes["previews"])
 
@@ -191,10 +195,13 @@ defmodule Strawberry.Music.AppleClient do
     end
   end
 
-  defp album_reference(%{"relationships" => %{"albums" => %{"data" => data}}}),
-    do: first_map(data)
-
-  defp album_reference(_), do: %{}
+  defp related(row, relationship) do
+    row
+    |> Map.get("relationships")
+    |> map_or_empty()
+    |> nested(relationship, "data")
+    |> first_map()
+  end
 
   defp first_map([%{} = item | _]), do: item
   defp first_map(_), do: %{}
