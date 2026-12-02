@@ -16,6 +16,14 @@ defmodule StrawberryWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  socket "/music-socket", StrawberryWeb.MusicSocket,
+    auth_token: true,
+    websocket: [
+      connect_info: [:peer_data],
+      check_origin: {StrawberryWeb.MusicSocket, :allowed_origin?, []}
+    ],
+    longpoll: false
+
   socket "/socket", StrawberryWeb.DeviceSocket,
     auth_token: true,
     websocket: [connect_info: [:peer_data], check_origin: true],

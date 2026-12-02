@@ -89,7 +89,7 @@ defmodule Strawberry.Music.Connection do
                now = DateTime.utc_now()
 
                changes =
-                 Map.merge(reset_playback(account), %{
+                 Map.merge(reset_playback(), %{
                    status: :scheduled,
                    user_token: encrypted,
                    verified_at: now,
@@ -122,7 +122,7 @@ defmodule Strawberry.Music.Connection do
 
   defp restore_poller_with_key(account, candidate, encrypted) do
     changes =
-      Map.merge(reset_playback(account), %{
+      Map.merge(reset_playback(), %{
         team_id: candidate.team_id,
         key_id: candidate.key_id,
         signing_key: encrypted,
@@ -136,7 +136,7 @@ defmodule Strawberry.Music.Connection do
     if account.team_id == candidate.team_id and account.user_token do
       Music.schedule_poll(account, Map.put(changes, :status, :scheduled), DateTime.utc_now())
     else
-      update(
+      Music.update_account(
         account,
         Map.merge(changes, %{
           status: :needs_reauthorization,
@@ -150,12 +150,11 @@ defmodule Strawberry.Music.Connection do
     end
   end
 
-  defp reset_playback(account) do
+  defp reset_playback() do
     Map.merge(Playback.clear(), %{
       boot_id: nil,
       head_key: nil,
-      last_error: nil,
-      revision: account.revision + 1
+      last_error: nil
     })
   end
 

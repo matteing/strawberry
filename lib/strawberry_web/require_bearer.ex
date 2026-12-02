@@ -18,6 +18,9 @@ defmodule StrawberryWeb.RequireBearer do
       {:limited, seconds} ->
         conn |> put_resp_header("retry-after", Integer.to_string(seconds)) |> ErrorJSON.send(429)
 
+      {:error, :unavailable} ->
+        ErrorJSON.send(conn, 503)
+
       :error ->
         conn |> put_resp_header("www-authenticate", "Bearer") |> ErrorJSON.send(401)
     end
@@ -33,5 +36,7 @@ defmodule StrawberryWeb.RequireBearer do
       _ ->
         :error
     end
+  rescue
+    DBConnection.ConnectionError -> {:error, :unavailable}
   end
 end

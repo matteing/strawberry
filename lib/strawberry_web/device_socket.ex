@@ -3,6 +3,7 @@ defmodule StrawberryWeb.DeviceSocket do
 
   alias Strawberry.{Accounts, RateLimit}
 
+  channel "music:public", StrawberryWeb.MusicChannel
   channel "app:*", StrawberryWeb.AppChannel
   channel "mailbox:*", StrawberryWeb.AppChannel
 

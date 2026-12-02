@@ -1,7 +1,16 @@
 defmodule Strawberry.Music do
   import Ecto.Query
 
-  alias Strawberry.Music.{Account, Listen, Playback, PollAccount, Track}
+  alias Strawberry.Music.{
+    Account,
+    Listen,
+    Playback,
+    PollAccount,
+    PublishSnapshot,
+    Snapshot,
+    Track
+  }
+
   alias Strawberry.Repo
 
   @account_id 1
@@ -19,6 +28,64 @@ defmodule Strawberry.Music do
         preload: [:track]
     )
   end
+
+  def history_page(%{"limit" => limit}) when not is_binary(limit), do: {:error, :invalid_input}
+
+  def history_page(params) do
+    with {limit, ""} when limit in 1..100 <- Integer.parse(params["limit"] || "25"),
+         {:ok, cursor} <- history_cursor(params["cursor"]) do
+      query =
+        from l in Listen,
+          where: l.account_id == @account_id,
+          order_by: [desc: l.observed_at, desc: l.id],
+          preload: [:track],
+          limit: ^(limit + 1)
+
+      query =
+        case cursor do
+          nil ->
+            query
+
+          {at, id} ->
+            from l in query, where: l.observed_at < ^at or (l.observed_at == ^at and l.id < ^id)
+        end
+
+      {rows, extra} = Enum.split(Repo.all(query), limit)
+
+      next_cursor =
+        if extra != [] do
+          last = List.last(rows)
+          Base.url_encode64("#{DateTime.to_iso8601(last.observed_at)}|#{last.id}", padding: false)
+        end
+
+      {:ok,
+       %{
+         data:
+           Enum.map(
+             rows,
+             &%{id: &1.id, observed_at: &1.observed_at, track: Snapshot.track(&1.track.metadata)}
+           ),
+         next_cursor: next_cursor
+       }}
+    else
+      _ -> {:error, :invalid_input}
+    end
+  end
+
+  defp history_cursor(nil), do: {:ok, nil}
+
+  defp history_cursor(encoded) when is_binary(encoded) and byte_size(encoded) <= 100 do
+    with {:ok, raw} <- Base.url_decode64(encoded, padding: false),
+         [time, number] <- String.split(raw, "|"),
+         {:ok, at, 0} <- DateTime.from_iso8601(time),
+         {id, ""} when id in 1..9_223_372_036_854_775_807 <- Integer.parse(number) do
+      {:ok, {at, id}}
+    else
+      _ -> :error
+    end
+  end
+
+  defp history_cursor(_), do: :error
 
   def current_playback(account, now \\ DateTime.utc_now()) do
     if account.status in @polling_statuses and Playback.current?(account, now, boot_id()) do
@@ -46,8 +113,7 @@ defmodule Strawberry.Music do
           status: :healthy,
           recent: %{"tracks" => tracks},
           last_success_at: started_at,
-          last_error: nil,
-          revision: account.revision + 1
+          last_error: nil
         })
 
       with :ok <- store_listen(account, listen, finished_at) do
@@ -74,8 +140,7 @@ defmodule Strawberry.Music do
         pending_job_id: nil,
         next_due_at: nil,
         boot_id: nil,
-        head_key: nil,
-        revision: account.revision + 1
+        head_key: nil
       }
 
       update_account(account, Map.merge(changes, Playback.clear()))
@@ -165,5 +230,28 @@ defmodule Strawberry.Music do
   defp runnable?(job), do: job.state in @runnable_states
 
   defp boot_id, do: Application.fetch_env!(:strawberry, :music_boot_id)
-  defp update_account(account, attrs), do: Repo.update(Ecto.Changeset.change(account, attrs))
+  @doc false
+  def update_account(account, attrs) do
+    changes = Ecto.Changeset.change(account, attrs)
+
+    public_fields = [
+      :status,
+      :last_success_at,
+      :recent,
+      :estimated_started_at,
+      :playback_expires_at
+    ]
+
+    publish? = Enum.any?(public_fields, &Map.has_key?(changes.changes, &1))
+
+    if publish? do
+      with {:ok, updated} <-
+             Repo.update(Ecto.Changeset.put_change(changes, :revision, account.revision + 1)),
+           {:ok, _job} <- Oban.insert(PublishSnapshot.new(%{})) do
+        {:ok, updated}
+      end
+    else
+      Repo.update(changes)
+    end
+  end
 end

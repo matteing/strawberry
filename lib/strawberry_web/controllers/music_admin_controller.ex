@@ -12,6 +12,13 @@ defmodule StrawberryWeb.MusicAdminController do
     |> show()
   end
 
+  def history(conn, params) do
+    case Music.history_page(params) do
+      {:ok, page} -> render(conn, :history, page: page)
+      {:error, :invalid_input} -> send_resp(conn, 422, "Invalid history cursor or limit")
+    end
+  end
+
   def signing_key(conn, _params), do: show_signing_key(conn)
 
   def begin_authorization(conn, _params) do
@@ -72,7 +79,6 @@ defmodule StrawberryWeb.MusicAdminController do
       encryption_ready: Credentials.configured?(),
       playback: Music.current_playback(account),
       recent: get_in(account.recent || %{}, ["tracks"]) || [],
-      history: Music.history(),
       error: nil,
       flash: conn.assigns.flash
     )

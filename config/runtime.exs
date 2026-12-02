@@ -1,5 +1,9 @@
 import Config
 
+config :strawberry,
+       :music_website_origin,
+       System.get_env("MUSIC_WEBSITE_ORIGIN", "https://matteing.com")
+
 if interval = System.get_env("MUSIC_POLL_INTERVAL_SECONDS") do
   case Integer.parse(interval) do
     {seconds, ""} when seconds in 1..30 ->

@@ -142,19 +142,33 @@ defmodule Strawberry.Music.AppleClient do
     if Enum.any?([id, name, artist], &(String.trim(&1) == "")) do
       :error
     else
+      album = album_reference(row)
+      info = map_or_empty(album["attributes"])
+
+      artwork =
+        if is_map(attributes["artwork"]),
+          do: attributes["artwork"],
+          else: map_or_empty(info["artwork"])
+
+      preview = first_map(attributes["previews"])
+
       {:ok,
        %{
          "id" => id,
          "type" => type,
          "name" => name,
          "artist" => artist,
-         "album" => text(attributes["albumName"]),
+         "album" => text(info["name"]) || text(attributes["albumName"]),
          "duration_ms" => duration(attributes["durationInMillis"]),
-         "artwork_url" => text(nested(attributes, "artwork", "url")),
+         "artwork_url" => text(artwork["url"]),
          "url" => text(attributes["url"]),
          "catalog_id" =>
            text(nested(attributes, "playParams", "catalogId")) || if(type == "songs", do: id),
-         "album_id" => album_id(row)
+         "album_artist" => text(info["artistName"]),
+         "album_url" => text(info["url"]),
+         "artwork_color" => text(artwork["bgColor"]),
+         "preview_url" => text(preview["url"]),
+         "album_id" => text(album["id"])
        }}
     end
   end
@@ -168,10 +182,16 @@ defmodule Strawberry.Music.AppleClient do
     end
   end
 
-  defp album_id(%{"relationships" => %{"albums" => %{"data" => [%{"id" => id} | _]}}}),
-    do: text(id)
+  defp album_reference(%{"relationships" => %{"albums" => %{"data" => data}}}),
+    do: first_map(data)
 
-  defp album_id(_row), do: nil
+  defp album_reference(_), do: %{}
+
+  defp first_map([%{} = item | _]), do: item
+  defp first_map(_), do: %{}
+
+  defp map_or_empty(%{} = map), do: map
+  defp map_or_empty(_), do: %{}
 
   defp text(value) when is_binary(value), do: value
   defp text(_value), do: nil

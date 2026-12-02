@@ -280,6 +280,19 @@ defmodule Strawberry.MusicTest do
     assert after_gap.estimated_started_at == nil
   end
 
+  test "a healthy poll renews a durationless estimate to the new heartbeat deadline" do
+    start = ~U[2026-12-01 12:00:00.000000Z]
+    boot = Ecto.UUID.generate()
+    head = %{"id" => "a", "type" => "songs"}
+    account = %Account{boot_id: boot, last_success_at: start}
+    {estimate, ^head} = Playback.observe(account, head, start, start, boot)
+    account = struct(account, estimate)
+    again = DateTime.add(start, 30)
+    {renewed, nil} = Playback.observe(account, head, again, again, boot)
+    assert renewed.estimated_started_at == start
+    assert renewed.playback_expires_at == DateTime.add(again, 45)
+  end
+
   defp pending_job, do: Repo.get!(Oban.Job, Music.account().pending_job_id)
 
   test "an intermittent developer-token rejection retries the same grant and keeps polling",

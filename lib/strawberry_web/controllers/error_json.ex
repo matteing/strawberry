@@ -31,6 +31,7 @@ defmodule StrawberryWeb.ErrorJSON do
   defp code(415), do: "unsupported_media_type"
   defp code(422), do: "invalid_input"
   defp code(429), do: "rate_limited"
+  defp code(503), do: "service_unavailable"
   defp code(500), do: "internal_error"
   defp code(_), do: "http_error"
 end

@@ -91,20 +91,6 @@
         </div>
       </li>
     </ul>
-    <details :if={@history != []}>
-      <summary class="quiet">Observed listening history</summary>
-      <ul>
-        <li :for={listen <- @history} id={"listen-#{listen.id}"} class="row">
-          <div>
-            <strong>{listen.track.metadata["name"]}</strong><p class="meta">
-              {listen.track.metadata["artist"]}
-            </p>
-          </div>
-          <time class="meta" datetime={DateTime.to_iso8601(listen.observed_at)}>{time(
-            listen.observed_at
-          )}</time>
-        </li>
-      </ul>
-    </details>
+    <.link class="quiet" href={~p"/admin/music/history"}>View listening history</.link>
   </.panel>
 </Layouts.app>

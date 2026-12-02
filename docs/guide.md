@@ -30,7 +30,7 @@ Install [Hurl](https://hurl.dev/docs/installation.html) and start Strawberry wit
 Pass the values through the respective `HURL_SECRET_` environment variables, such as `HURL_SECRET_mailbox_sender_key`. Alternatively, put the three names and values in a private `.env.hurl` file using one `name=value` per line. Git ignores that filename. In either case, use keys issued for the local database.
 
 ```sh
-hurl --test --variable base_url=http://localhost:4000 test/http/*.hurl
+hurl --test --variable base_url=http://localhost:4000 test/http/access.hurl test/http/mailbox-delivery.hurl test/http/music-access.hurl
 ```
 
 For the file option, add `--secrets-file .env.hurl`. The delivery example chooses the other enabled account and an active phrase, sends a fresh local message, and records display. Use the two-account local database so recipient discovery matches the key you supply. Run individual files by name when you only need one scenario.
@@ -79,7 +79,7 @@ Keep the keyring with your backup credentials. The highest version encrypts new 
 
 Use the configured endpoint origin for the browser flow. In production, serve the backoffice over HTTPS at `PHX_HOST`. Keep a single Strawberry process group running the poll queue and Oban cron. `MUSIC_POLL_INTERVAL_SECONDS` defaults to 15 and accepts 1 to 30 seconds.
 
-The Music screen shows poll health, the estimated current track while fresh, and the 25 most recent observed listens. PostgreSQL keeps all observed listens. The first successful snapshot after a restart or outage establishes a baseline. Only subsequent changes to the leading track create a listening record. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
+The Music screen shows poll health, the estimated current track while fresh, and a link to the paginated listening archive. PostgreSQL keeps all observed listens. The first successful snapshot after a restart or outage establishes a baseline. Only subsequent changes to the leading track create a listening record. Apple’s history can miss pauses, seeks, and immediate repeats. The Music backoffice reads these snapshots and observed listens directly.
 
 ## Release options
 
@@ -101,3 +101,22 @@ mix precommit
 ```
 
 The checks cover formatting, compilation warnings, and integration tests against PostgreSQL. Keep authorization and transaction boundaries visible in review, and extract helpers when they clarify the decision they own.
+
+## Publish listening activity
+
+Create a **Music → Website read only** key for the matteing.com server. The website keeps this bearer key in its server environment. Give an owner client a separate Music read/write key to page through the archive.
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /v1/music/current` | A nullable estimate with the track, start time, and expiry. Use `server_time` and locally elapsed time for progress. |
+| `GET /v1/music/recent` | Up to 30 tracks in Apple’s order. After 30 seconds the snapshot is stale. At five minutes it returns an empty list and `unavailable: true`. |
+| `GET /v1/music/history` | Observed track transitions, newest first. Pass `next_cursor` as `cursor` for older listens. The owner can also open **Music → View listening history**. |
+| `POST /v1/music/socket-token` | A two-minute ticket for the `music:public` topic. Revoking the parent key disconnects active clients. |
+
+Set `MUSIC_WEBSITE_ORIGIN` to the website’s exact origin (default `https://matteing.com`). The website server requests a ticket and passes it to the browser. Use the Phoenix client’s `authToken` option when connecting to `/music-socket`. The join reply and each `snapshot` event contain both `current` and `recent`. Prefer the highest revision, then the latest server time. Renew the ticket before expiry, resynchronize on every join, and honor the playback deadline even while offline.
+
+Run the music examples with a private `.env.hurl` secrets file containing `music_website_key`, and `music_owner_key`:
+
+```sh
+hurl --test --variable base_url=http://localhost:4000 --secrets-file .env.hurl test/http/music-feed.hurl
+```

@@ -37,6 +37,7 @@ defmodule StrawberryWeb.Router do
     post "/mailbox/phrases/:id", MailboxAdminController, :update_phrase
     post "/mailbox/phrases/:id/retire", MailboxAdminController, :retire_phrase
 
+    get "/music/history", MusicAdminController, :history
     get "/music/connection", MusicAdminController, :index
     post "/music/connection/begin", MusicAdminController, :begin_authorization
     post "/music/connection/complete", MusicAdminController, :complete_authorization
@@ -51,6 +52,10 @@ defmodule StrawberryWeb.Router do
   scope "/v1", StrawberryWeb do
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
+    get "/music/current", MusicController, :current
+    get "/music/recent", MusicController, :recent
+    get "/music/history", MusicController, :history
+    post "/music/socket-token", MusicController, :ticket
     get "/mailbox/recipients", MailboxController, :recipients
     get "/mailbox/phrases", MailboxController, :phrases
     get "/mailbox/messages", MailboxController, :index

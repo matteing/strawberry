@@ -38,11 +38,14 @@ defmodule Strawberry.Music.Playback do
   defp fresh?(last, time), do: DateTime.diff(time, last, :millisecond) in 0..(@freshness_ms - 1)
 
   defp estimate(detected_at, poll_started_at, duration) do
-    track_end = DateTime.add(detected_at, duration || @freshness_ms, :millisecond)
     heartbeat_end = DateTime.add(poll_started_at, @freshness_ms, :millisecond)
 
     expires_at =
-      if DateTime.compare(track_end, heartbeat_end) == :lt, do: track_end, else: heartbeat_end
+      if duration do
+        Enum.min([DateTime.add(detected_at, duration, :millisecond), heartbeat_end], DateTime)
+      else
+        heartbeat_end
+      end
 
     %{
       estimated_started_at: detected_at,
