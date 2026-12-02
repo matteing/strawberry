@@ -185,7 +185,8 @@ and the direction label.
 
 Once both locations are set, saving either one rebuilds both boards. Strawberry
 compares direct and one-transfer trips on the six Metro lines using local
-platform data. A direction outside coverage shows no route.
+platform data. Each leg in **Your commute** shows the next two arrivals and
+flags delayed predictions. A direction outside coverage shows no route.
 
 Select `muni:read` and the desired commutes when creating a key. The directory
 at `GET /v1/muni/commutes` lists its grants. Fetch a board at
