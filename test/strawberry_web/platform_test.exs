@@ -113,6 +113,55 @@ defmodule StrawberryWeb.PlatformTest do
     assert Accounts.session_user(session_token) == nil
   end
 
+  test "one key spans apps and loses only the grants removed by a role change", %{
+    conn: conn,
+    admin: admin
+  } do
+    session = Accounts.create_session(admin)
+    owner = Plug.Test.init_test_session(conn, %{session_token: session})
+
+    created =
+      post(owner, "/admin/keys", %{
+        scopes: ~w(music:public:read mailbox:write mailbox:write),
+        label: "Device",
+        lifetime: "90"
+      })
+
+    [token] = Regex.run(~r/stb_[a-zA-Z0-9_-]{12}\.[a-zA-Z0-9_-]{43}/, html_response(created, 201))
+
+    assert {:ok, %{scopes: ~w(mailbox:write music:public:read), key_id: id}} =
+             Accounts.authenticate_key(token)
+
+    assert Repo.get_by!(KeyEvent, api_key_id: id, action: :created).actor_id == admin.id
+    api = bearer(conn, token)
+    assert json_response(get(api, "/v1/music/current"), 200)
+    assert response(get(api, "/v1/music/history"), 403)
+
+    assert %{"operations" => ["send"]} =
+             json_response(get(api, "/v1/apps/mailbox/capabilities"), 200)
+
+    Repo.update!(Ecto.Changeset.change(admin, role: :regular))
+    assert response(get(api, "/v1/music/current"), 403)
+    assert response(post(api, "/v1/apps/mailbox/access"), 200)
+    assert :ok = Accounts.revoke_key(admin, id)
+    assert response(post(api, "/v1/apps/mailbox/access"), 401)
+  end
+
+  test "a mixed request is rejected in full if any scope is invalid", %{user: user} do
+    for scopes <- [
+          [],
+          "mailbox:read",
+          ~w(mailbox:write music:read),
+          ~w(mailbox:read unknown:read)
+        ] do
+      assert {:error, _} =
+               Accounts.create_key(user, %{scopes: scopes, label: "Rejected", lifetime: "90"})
+    end
+
+    assert Accounts.list_keys(user) == []
+    assert Repo.aggregate(KeyEvent, :count) == 0
+  end
+
   test "rate limits an active key separately from other keys", %{conn: conn, user: user} do
     {:ok, {_, token}} = Accounts.create_key(user, "mailbox", "read_write", "Desk", "never")
     {:ok, {_, second_token}} = Accounts.create_key(user, "mailbox", "read_write", "Other", "90")

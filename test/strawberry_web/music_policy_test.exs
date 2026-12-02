@@ -3,7 +3,8 @@ defmodule StrawberryWeb.MusicPolicyTest do
   import Phoenix.ChannelTest
 
   alias Strawberry.{Accounts, Repo}
-  alias Strawberry.Music.{Artwork, Policy}
+  alias Strawberry.Music.Artwork
+  alias Strawberry.Access
   alias StrawberryWeb.{DeviceSocket, MusicSocket}
 
   @endpoints [
@@ -99,11 +100,10 @@ defmodule StrawberryWeb.MusicPolicyTest do
   test "the policy denies unknown operations and missing scopes" do
     actor = %{scopes: ~w(music:read music:write music:public:read)}
 
-    refute Policy.allowed?({:rest, :unknown}, actor)
-    refute Policy.allowed?({:rest, :subscribe}, actor)
-    refute Policy.allowed?(:unknown, actor)
-    refute Policy.allowed?({:rest, :current}, nil)
-    refute Policy.allowed?({:rest, :current}, %{scopes: "music:read"})
+    refute Access.allowed?(actor, "music", :unknown)
+    refute Access.allowed?(actor, "unknown", :current)
+    refute Access.allowed?(nil, "music", :current)
+    refute Access.allowed?(%{scopes: "music:read"}, "music", :current)
   end
 
   defp create_user(role) do

@@ -6,7 +6,7 @@ defmodule StrawberryWeb.AppLive do
   @impl true
   def mount(%{"app" => id}, _session, socket) do
     with %{name: _} = app <- Apps.fetch(id),
-         [_ | _] <- Apps.presets(socket.assigns.current_user, app) do
+         true <- socket.assigns.current_user.role in app.roles do
       {:ok, assign(socket, :app, app)}
     else
       _ -> {:ok, redirect(socket, to: ~p"/admin")}

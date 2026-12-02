@@ -264,10 +264,13 @@ defmodule StrawberryWeb.MinecraftLive do
                 </p>
               </div>
               <.button
-                :if={is_nil(key.revoked_at) and "minecraft:read" in key.scopes}
+                :if={
+                  is_nil(key.revoked_at) and "minecraft:read" in key.scopes and
+                    "minecraft:write" not in key.scopes
+                }
                 phx-click="revoke"
                 phx-value-id={key.id}
-                data-confirm="Revoke this reader key?"
+                data-confirm="Revoke this key and all its permissions?"
               >Revoke reader</.button>
             </li>
           </ul>

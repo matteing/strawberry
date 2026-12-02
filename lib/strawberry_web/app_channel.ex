@@ -1,8 +1,7 @@
 defmodule StrawberryWeb.AppChannel do
   use StrawberryWeb, :channel
 
-  alias Strawberry.{Accounts, Apps, Mailbox}
-  alias Strawberry.Music.Policy
+  alias Strawberry.{Access, Accounts}
 
   @impl true
   def join(topic, _params, socket) do
@@ -32,18 +31,11 @@ defmodule StrawberryWeb.AppChannel do
     end
   end
 
-  defp allowed_topic?("app:music", actor), do: Policy.allowed?(:app_channel, actor)
+  defp allowed_topic?("app:" <> id, actor),
+    do: Access.allowed?(actor, id, :app_channel, :key_binding)
 
-  defp allowed_topic?("app:" <> app_id, actor) do
-    case Apps.fetch(app_id) do
-      nil -> false
-      app -> Apps.readable?(app, actor.scopes)
-    end
-  end
-
-  defp allowed_topic?("mailbox:" <> user_id, actor) do
-    Mailbox.authorize(actor, :read) == {:ok, user_id}
-  end
+  defp allowed_topic?("mailbox:" <> id, actor),
+    do: Access.allowed?(actor, "mailbox", :subscribe, %{user_id: id})
 
   defp schedule_access_check, do: Process.send_after(self(), :check_access, 30_000)
 end

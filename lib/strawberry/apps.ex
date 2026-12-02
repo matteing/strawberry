@@ -12,6 +12,9 @@ defmodule Strawberry.Apps do
       %{
         id: "mailbox",
         name: "Mailbox",
+        policy: Strawberry.Mailbox.Policy,
+        scopes: ~w(mailbox:read mailbox:write),
+        roles: [:superuser, :regular],
         backoffice_path: fn -> ~p"/admin/mailbox" end,
         icon: "ink-mailbox",
         presets: [
@@ -23,6 +26,9 @@ defmodule Strawberry.Apps do
         id: "music",
         name: "Music",
         status: &Strawberry.Music.Status.current/0,
+        policy: Strawberry.Music.Policy,
+        scopes: ~w(music:read music:write music:public:read),
+        roles: [:superuser],
         backoffice_path: fn -> ~p"/admin/music/connection" end,
         icon: "ink-music",
         presets: [
@@ -34,9 +40,12 @@ defmodule Strawberry.Apps do
       %{
         id: "minecraft",
         name: "Minecraft",
+        policy: Strawberry.Minecraft.Policy,
+        scopes: ~w(minecraft:list minecraft:read minecraft:write),
+        roles: [:superuser],
         icon: "ink-minecraft",
         backoffice_path: fn -> ~p"/admin/minecraft" end,
-        server_presets: ~w(reader writer),
+        binding: :minecraft_server_id,
         presets: [
           {"directory", "Server directory", ~w(minecraft:list)},
           {"reader", "Server reader", ~w(minecraft:read)},
@@ -51,41 +60,17 @@ defmodule Strawberry.Apps do
   def backoffice_path(%{backoffice_path: path}), do: path.()
   def backoffice_path(%{id: id}), do: ~p"/admin/apps/#{id}"
 
-  def grantable_scopes(%{role: :superuser}) do
-    installed()
-    |> Enum.flat_map(fn app -> Enum.flat_map(app.presets, fn {_, _, scopes} -> scopes end) end)
-    |> Enum.uniq()
-  end
+  def visible_to(%{role: role}, apps \\ installed()), do: Enum.filter(apps, &(role in &1.roles))
 
-  def grantable_scopes(%{role: :regular}), do: ~w(mailbox:read mailbox:write)
-
-  def presets(user, app) do
-    allowed = grantable_scopes(user)
-    Enum.filter(app.presets, fn {_, _, scopes} -> Enum.all?(scopes, &(&1 in allowed)) end)
-  end
-
-  def with_presets(user, apps \\ installed()) do
-    for app <- apps, presets = presets(user, app), presets != [], do: {app, presets}
-  end
-
-  def grant_options(user, apps) do
-    for {app, presets} <- with_presets(user, apps),
-        presets =
-          Enum.reject(presets, fn {id, _, _} -> id in Map.get(app, :server_presets, []) end),
-        presets != [] do
-      {app.name, Enum.map(presets, fn {id, label, _} -> {label, "#{app.id}/#{id}"} end)}
-    end
-  end
+  def grantable_scopes(user), do: user |> visible_to() |> Enum.flat_map(& &1.scopes)
 
   def access_label(scopes, apps) do
     sorted_scopes = Enum.sort(scopes)
 
     Enum.find_value(apps, Enum.join(scopes, ", "), fn app ->
-      Enum.find_value(app.presets, fn {_id, label, preset_scopes} ->
+      Enum.find_value(Map.get(app, :presets, []), fn {_id, label, preset_scopes} ->
         if sorted_scopes == Enum.sort(preset_scopes), do: "#{app.name} · #{label}"
       end)
     end)
   end
-
-  def readable?(app, scopes), do: "#{app.id}:read" in scopes
 end

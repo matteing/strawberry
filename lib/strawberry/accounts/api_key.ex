@@ -22,5 +22,6 @@ defmodule Strawberry.Accounts.ApiKey do
     |> validate_required(:label)
     |> validate_length(:label, max: 80)
     |> unique_constraint(:prefix)
+    |> unique_constraint(:minecraft_server_id, name: :minecraft_current_writer)
   end
 end

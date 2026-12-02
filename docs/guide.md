@@ -23,9 +23,9 @@ Install [Hurl](https://hurl.dev/docs/installation.html) and start Strawberry wit
 
 | Name in Hurl | Owner | Access |
 | --- | --- | --- |
-| `mailbox_sender_key` | Sender | Read and write |
-| `mailbox_write_key` | Same sender | Write only |
-| `mailbox_recipient_key` | Other account | Read and write |
+| `mailbox_sender_key` | Sender | `mailbox:read`, `mailbox:write` |
+| `mailbox_write_key` | Same sender | `mailbox:write` |
+| `mailbox_recipient_key` | Other account | `mailbox:read`, `mailbox:write` |
 
 Pass the values through the respective `HURL_SECRET_` environment variables, such as `HURL_SECRET_mailbox_sender_key`. Alternatively, put the three names and values in a private `.env.hurl` file using one `name=value` per line. Git ignores that filename. In either case, use keys issued for the local database.
 
@@ -62,9 +62,17 @@ mailbox.join().receive("ok", refreshMailbox)
 
 Each event contains a `message_id`. Fetch `GET /v1/mailbox/messages/{id}` to refresh that message. Both participants can retrieve it with read scope. The creation response carries the same member URL in `Location`. Serialize refreshes, and run another refresh if an event arrives while the current fetch is in progress. Fetch again after joining on reconnect. This covers missed or duplicate events and keeps fetching separate from display acknowledgment. Only the account owner’s read-capable key can join its topic. Revoking the key disconnects its active sockets.
 
+## API key scopes
+
+In **API keys → Create a key**, select individual scopes across any apps available to your account. For example, a device with `mailbox:write` and `music:public:read` can send a message and display public playback. It needs `mailbox:read` to discover recipients or phrases. The same bearer key works for both apps. Use each app’s capabilities endpoint to discover its effective operations.
+
+For `minecraft:read` or `minecraft:write`, select one server you own. The separate `minecraft:list` scope grants access to the owner’s directory. Each server supports one active publisher. Revocation applies to the entire key, including its other app grants. The server’s Rotate writer action replaces the old credential and preserves its granted scopes.
+
+`Accounts.create_key(user, %{label: "Desk", lifetime: "90", scopes: ["mailbox:write", "music:public:read"]})` returns `{:ok, {key, plaintext}}`. Supply `server_id` for bound scopes. The issuer validates the entire selection before inserting the key and creation event in one transaction. Effective scopes are intersected with the owner’s current grants at authentication and socket rechecks. Audit entries reference the owner and the key record containing its granted scopes and binding.
+
 ## Add an app
 
-Register the app and its scope presets in `Strawberry.Apps`. Use explicit route scopes in `StrawberryWeb.Router`, put business rules in the app context, and put migrations in `priv/repo/migrations`. The shared layout uses the app registry to show the current user’s available apps.
+Register its ID, scopes, eligible roles and policy module in `Strawberry.Apps`. Its policy implements `Bodyguard.Policy.authorize/3` and lists discoverable REST operations in `Strawberry.Access.operations/0`. Call `Strawberry.Access.allowed?(actor, app_id, action, target)` at the operation boundary. Pass the requested resource for bound operations. Keep row ownership restrictions in the database query. Capability discovery runs the same policy against the key’s binding. Named presets are compatibility aliases for older issuance callers.
 
 ## Connect Apple Music
 
@@ -112,7 +120,7 @@ The checks cover formatting, compilation warnings, and integration tests against
 
 ## Publish listening activity
 
-Create a **Music → Website read only** key for the matteing.com server. The website keeps this bearer key in its server environment. Give an owner client a separate Music read/write key to page through the archive.
+Create a **music:public:read** key for the matteing.com server. The website keeps this bearer key in its server environment. Give an owner client a separate `music:read` key to page through the archive.
 
 Current playback, recent tracks, artwork, and browser tickets accept either `music:public:read` or `music:read`. The listening archive requires `music:read`. The public channel checks the parent key’s effective scopes when a client joins and at periodic access checks.
 
@@ -148,7 +156,7 @@ The production app runs one always-on shared Machine in Ashburn. Phoenix and Oba
 
 Deploy from the repository root with `fly deploy --ha=false`. Inspect `fly checks list` and `fly status` after deployment. Keep `DATABASE_URL`, `SECRET_KEY_BASE`, and `MUSIC_ENCRYPTION_KEYS` in Fly secrets. Keep a private backup of the encryption keyring alongside database recovery information.
 
-The website uses `MUSIC_SOURCE=strawberry`, `STRAWBERRY_URL=https://jam.matteing.com`, and a server-only `STRAWBERRY_MUSIC_KEY` with the Website read only preset. For rollback, promote the prior website deployment and coordinate polling ownership before restarting the old poller. The listening archive stays in Postgres through a website rollback.
+The website uses `MUSIC_SOURCE=strawberry`, `STRAWBERRY_URL=https://jam.matteing.com`, and a server-only `STRAWBERRY_MUSIC_KEY` with the `music:public:read` scope. For rollback, promote the prior website deployment and coordinate polling ownership before restarting the old poller. The listening archive stays in Postgres through a website rollback.
 
 ### Service status
 

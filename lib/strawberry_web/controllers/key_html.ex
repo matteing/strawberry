@@ -22,6 +22,9 @@ defmodule StrawberryWeb.KeyHTML do
             <div>
               <strong>{key.label}</strong>
               <p>{Apps.access_label(key.scopes, @apps)}</p>
+              <p :if={key.minecraft_server_id} class="meta">
+                Server <code>{key.minecraft_server_id}</code>
+              </p>
               <p class="meta"><code>stb_{key.prefix}…</code> · {key_status(key)}</p>
             </div>
             <details :if={is_nil(key.revoked_at)} class="max-w-full">
@@ -46,14 +49,23 @@ defmodule StrawberryWeb.KeyHTML do
         <p :if={@error} class="notice" role="alert">{@error}</p>
         <.form :let={form} for={to_form(%{})} id="new-key" action={~p"/admin/keys"} class="stack py-4">
           <.input id="key-label" field={form[:label]} label="Device name" maxlength="80" required />
+          <fieldset id="key-scopes" class="space-y-3">
+            <legend>Permissions</legend>
+            <fieldset :for={app <- Apps.visible_to(@current_user, @apps)}>
+              <legend>{app.name}</legend>
+              <label :for={scope <- app.scopes} class="block">
+                <input type="checkbox" name="scopes[]" value={scope} /> <code>{scope}</code>
+              </label>
+            </fieldset>
+          </fieldset>
           <.input
-            id="key-preset"
+            :if={@current_user.role == :superuser}
+            id="key-server"
             type="select"
-            name="grant"
-            label="App and access"
-            options={Apps.grant_options(@current_user, @apps)}
-            value={nil}
-            required
+            name="server_id"
+            label="Server for Minecraft read or write"
+            value=""
+            options={[{"No server", ""} | Enum.map(@servers, &{&1.name, &1.id})]}
           />
           <.input
             id="key-lifetime"

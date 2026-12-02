@@ -1,13 +1,14 @@
 defmodule StrawberryWeb.MusicArtworkController do
   use StrawberryWeb, :controller
 
-  alias Strawberry.Music.{Artwork, Policy}
+  alias Strawberry.Access
+  alias Strawberry.Music.Artwork
   alias StrawberryWeb.ErrorJSON
 
   def show(conn, params) do
     conn = put_resp_header(conn, "cache-control", "private, no-store")
 
-    with true <- Policy.allowed?({:rest, :artwork}, conn.assigns[:actor]),
+    with true <- Access.allowed?(conn.assigns.actor, "music", :artwork),
          {:ok, artwork} <- Artwork.lookup(params) do
       json(conn, artwork)
     else

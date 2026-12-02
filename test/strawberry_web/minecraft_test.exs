@@ -106,6 +106,60 @@ defmodule StrawberryWeb.MinecraftTest do
              live(signed_in(other), "/admin/minecraft/servers/#{ctx.server.id}")
   end
 
+  test "mixed keys keep state access bound across REST and channels", ctx do
+    {:ok, {other, _}} = Minecraft.create(ctx.user, "Other", "30")
+
+    attrs = %{
+      scopes: ~w(minecraft:list minecraft:read mailbox:write),
+      label: "Console",
+      lifetime: "30",
+      server_id: ctx.server.id
+    }
+
+    assert {:ok, {key, token}} = Accounts.create_key(ctx.user, attrs)
+    assert {:error, _} = Accounts.create_key(ctx.user, %{attrs | server_id: nil})
+    assert {:error, _} = Accounts.create_key(ctx.user, %{attrs | scopes: ~w(mailbox:write)})
+    assert {:error, _} = Accounts.create_key(ctx.user, %{attrs | scopes: ~w(minecraft:write)})
+
+    assert %{"operations" => ["list", "read"], "server_id" => id} =
+             json_response(get(api(token), "/v1/apps/minecraft/capabilities"), 200)
+
+    assert id == ctx.server.id
+    assert response(get(api(token), "/v1/minecraft/servers/#{id}/state"), 200)
+    assert response(get(api(token), "/v1/minecraft/servers/#{other.id}/state"), 403)
+    info = %{auth_token: token, peer_data: %{address: {127, 0, 0, 1}}}
+
+    {:ok, socket} =
+      Phoenix.ChannelTest.connect(StrawberryWeb.DeviceSocket, %{}, connect_info: info)
+
+    assert {:error, _} = subscribe_and_join(socket, "minecraft:server:#{other.id}")
+    assert {:ok, _, _} = subscribe_and_join(socket, "minecraft:server:#{id}")
+    assert :ok = Minecraft.revoke_reader(ctx.user, ctx.server, key.id)
+    assert response(post(api(token), "/v1/apps/mailbox/access"), 401)
+  end
+
+  test "rotation keeps a mixed publisher's scopes and retires its old key", ctx do
+    {:ok, old} = Accounts.authenticate_key(ctx.writer)
+    :ok = Accounts.revoke_key(ctx.user, old.key_id)
+    scopes = ~w(minecraft:write music:public:read)
+
+    {:ok, {_, token}} =
+      Accounts.create_key(ctx.user, %{
+        scopes: scopes,
+        label: "Publisher",
+        lifetime: "30",
+        server_id: ctx.server.id
+      })
+
+    assert {:ok, replacement} = Minecraft.rotate(ctx.user, ctx.server, "90")
+    assert :error = Accounts.authenticate_key(token)
+
+    assert {:ok, %{scopes: ^scopes, minecraft_server_id: id}} =
+             Accounts.authenticate_key(replacement)
+
+    assert id == ctx.server.id
+  end
+
   test "directory keys list only owned servers and never grant state access", ctx do
     path = "/v1/minecraft/servers"
     {:ok, other} = Accounts.bootstrap_user(:superuser, "other-directory", "local-test-password")

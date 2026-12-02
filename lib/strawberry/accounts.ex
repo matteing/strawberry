@@ -101,48 +101,66 @@ defmodule Strawberry.Accounts do
     )
   end
 
-  def create_key(_user, "minecraft", preset, _label, _lifetime) when preset != "directory",
-    do: {:error, :forbidden}
+  # Older clients and the Minecraft provisioning flow use named presets.
+  def create_key(user, app, preset, label, lifetime),
+    do: create_preset_key(user, app, preset, label, lifetime, nil)
 
-  def create_key(user, app_id, preset, label, lifetime),
-    do: issue_key(user, app_id, preset, label, lifetime, nil)
+  def create_server_key(user, %Strawberry.Minecraft.Server{id: id}, preset, label, lifetime),
+    do: create_preset_key(user, "minecraft", preset, label, lifetime, id)
 
-  def create_server_key(user, %Strawberry.Minecraft.Server{} = server, preset, label, lifetime) do
-    if server.owner_id == user.id and preset in Apps.fetch("minecraft").server_presets do
-      issue_key(user, "minecraft", preset, label, lifetime, server.id)
+  defp create_preset_key(user, app, preset, label, lifetime, server_id) do
+    with %{presets: presets} <- Apps.fetch(app),
+         {_, _, scopes} <- List.keyfind(presets, preset, 0) do
+      create_key(user, %{scopes: scopes, label: label, lifetime: lifetime, server_id: server_id})
     else
-      {:error, :forbidden}
-    end
-  end
-
-  defp issue_key(%User{id: user_id}, app_id, preset, label, lifetime, server_id) do
-    with %User{} = user <- Repo.get_by(User, id: user_id, enabled: true),
-         %{presets: _} = app <- Apps.fetch(app_id),
-         {_, _, scopes} <- List.keyfind(Apps.presets(user, app), preset, 0),
-         {:ok, expires_at} <- key_expiry(lifetime) do
-      prefix = random_token(9)
-      token = "stb_#{prefix}.#{random_token(32)}"
-
-      key = %ApiKey{
-        minecraft_server_id: server_id,
-        user_id: user.id,
-        prefix: prefix,
-        digest: digest(token),
-        scopes: scopes,
-        expires_at: expires_at
-      }
-
-      Repo.transact(fn ->
-        with {:ok, key} <- Repo.insert(ApiKey.changeset(key, label)),
-             {:ok, _event} <- audit_key(key, user, :created) do
-          {:ok, {key, token}}
-        end
-      end)
-    else
-      {:error, :invalid_expiry} = error -> error
       _ -> {:error, :forbidden}
     end
   end
+
+  @doc "Issues one owner-bound key for an explicit set of scopes, atomically recording its creation."
+  def create_key(
+        %User{id: owner_id},
+        %{scopes: requested, label: label, lifetime: lifetime} = attrs
+      ) do
+    Repo.transact(fn ->
+      with %User{} = owner <-
+             Repo.one(from u in User, where: u.id == ^owner_id and u.enabled, lock: "FOR SHARE"),
+           {:ok, scopes} <- validate_scopes(owner, requested),
+           {:ok, server_id} <-
+             Strawberry.Minecraft.key_binding(owner, scopes, Map.get(attrs, :server_id)),
+           {:ok, expires_at} <- key_expiry(lifetime) do
+        prefix = random_token(9)
+        token = "stb_#{prefix}.#{random_token(32)}"
+
+        key = %ApiKey{
+          user_id: owner.id,
+          scopes: scopes,
+          minecraft_server_id: server_id,
+          prefix: prefix,
+          digest: digest(token),
+          expires_at: expires_at
+        }
+
+        with {:ok, key} <- Repo.insert(ApiKey.changeset(key, label)),
+             {:ok, _event} <- audit_key(key, owner, :created) do
+          {:ok, {key, token}}
+        end
+      else
+        nil -> {:error, :forbidden}
+        {:error, _} = error -> error
+      end
+    end)
+  end
+
+  defp validate_scopes(owner, [_ | _] = requested) do
+    allowed = Apps.grantable_scopes(owner)
+
+    if Enum.all?(requested, &(&1 in allowed)),
+      do: {:ok, requested |> Enum.uniq() |> Enum.sort()},
+      else: {:error, :forbidden}
+  end
+
+  defp validate_scopes(_, _), do: {:error, :invalid_scopes}
 
   def revoke_key(%User{} = user, id) do
     with {:ok, key} <- Repo.transact(fn -> mark_revoked(user, id) end) do

@@ -134,27 +134,14 @@ defmodule Strawberry.Mailbox do
     end
   end
 
-  @operations [:recipients, :phrases, :list, :show, :send, :mark_read]
-  def operations(actor),
-    do: Enum.filter(@operations, &match?({:ok, _}, authorize_operation(actor, &1)))
-
-  defp authorize_operation(actor, :mark_read) do
-    with {:ok, _} <- authorize(actor, :write), do: authorize(actor, :read)
+  defp authorize_operation(actor, action) do
+    if Strawberry.Access.allowed?(actor, "mailbox", action),
+      do: {:ok, mailbox_owner(actor)},
+      else: {:error, :forbidden}
   end
 
-  defp authorize_operation(actor, :send), do: authorize(actor, :write)
-
-  defp authorize_operation(actor, operation)
-       when operation in [:recipients, :phrases, :list, :show],
-       do: authorize(actor, :read)
-
-  def authorize(%User{id: id, enabled: true}, _access), do: {:ok, id}
-
-  def authorize(%{user_id: id, scopes: scopes}, access) when is_list(scopes) do
-    if "mailbox:#{access}" in scopes, do: {:ok, id}, else: {:error, :forbidden}
-  end
-
-  def authorize(_actor, _access), do: {:error, :forbidden}
+  defp mailbox_owner(%User{id: id}), do: id
+  defp mailbox_owner(%{user_id: id}), do: id
 
   defp fetch_phrase(id) do
     with {:ok, id} <- Ecto.UUID.cast(id),

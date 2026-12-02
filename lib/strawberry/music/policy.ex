@@ -1,21 +1,27 @@
 defmodule Strawberry.Music.Policy do
-  @moduledoc "Authorizes Music operations against the actor's effective key scopes."
+  @behaviour Bodyguard.Policy
+  @behaviour Strawberry.Access
 
-  def allowed?(:access_write, %{scopes: scopes}) when is_list(scopes),
-    do: "music:write" in scopes
+  @public [:snapshot, :current, :recent, :artwork, :ticket]
+  @impl Strawberry.Access
+  def operations, do: [:snapshot, :current, :recent, :artwork, :history, :ticket]
 
-  def allowed?({:rest, :history}, %{scopes: scopes}) when is_list(scopes),
-    do: "music:read" in scopes
+  @impl Bodyguard.Policy
+  def authorize(action, %{scopes: scopes}, _) when is_list(scopes) do
+    case action do
+      :access_write ->
+        "music:write" in scopes
 
-  def allowed?({:rest, action}, %{scopes: scopes})
-      when action in [:snapshot, :current, :recent, :artwork, :ticket] and is_list(scopes),
-      do: public_read?(scopes)
+      :history ->
+        "music:read" in scopes
 
-  def allowed?(operation, %{scopes: scopes})
-      when operation in [:subscribe, :access_read, :app_channel] and is_list(scopes),
-      do: public_read?(scopes)
+      action when action in @public or action in [:subscribe, :access_read, :app_channel] ->
+        "music:read" in scopes or "music:public:read" in scopes
 
-  def allowed?(_, _), do: false
+      _ ->
+        false
+    end
+  end
 
-  defp public_read?(scopes), do: "music:read" in scopes or "music:public:read" in scopes
+  def authorize(_, _, _), do: false
 end

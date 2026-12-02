@@ -3,8 +3,8 @@ defmodule StrawberryWeb.BackofficeAppsTest do
 
   alias Strawberry.{Accounts, Repo}
 
-  @mailbox_presets ~w(mailbox/read_write mailbox/write_only)
-  @music_presets ~w(music/read_write music/write_only music/website)
+  @mailbox_scopes ~w(mailbox:read mailbox:write)
+  @music_scopes ~w(music:read music:write music:public:read)
 
   test "the regular user sees mailbox navigation and presets", %{conn: conn} do
     login = conn |> get(~p"/admin/login") |> html_response(200) |> LazyHTML.from_document()
@@ -18,7 +18,7 @@ defmodule StrawberryWeb.BackofficeAppsTest do
     assert attributes(page, "nav[aria-label=Backoffice] a", "href") ==
              [~p"/admin", ~p"/admin/mailbox"]
 
-    assert attributes(page, "#key-preset option", "value") == @mailbox_presets
+    assert attributes(page, "#key-scopes input", "value") == @mailbox_scopes
 
     assert redirected_to(get(recycle(conn), ~p"/admin/apps/music")) == ~p"/admin"
   end
@@ -46,10 +46,10 @@ defmodule StrawberryWeb.BackofficeAppsTest do
                &("/images/strawberry-icons.svg#" <> &1)
              )
 
-    assert attributes(page, "#key-preset optgroup", "label") == ["Mailbox", "Music", "Minecraft"]
+    assert attributes(page, "#key-scopes input", "type") |> Enum.uniq() == ["checkbox"]
 
-    assert attributes(page, "#key-preset option", "value") ==
-             @mailbox_presets ++ @music_presets ++ ["minecraft/directory"]
+    assert attributes(page, "#key-scopes input", "value") ==
+             @mailbox_scopes ++ @music_scopes ++ ~w(minecraft:list minecraft:read minecraft:write)
 
     assert text(page, "#key-#{website.id} p") =~ "Music · Website read only"
     assert text(page, "#key-#{older.id} p") =~ "retired:write, retired:read"

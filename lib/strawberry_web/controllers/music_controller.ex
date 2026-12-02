@@ -1,7 +1,8 @@
 defmodule StrawberryWeb.MusicController do
   use StrawberryWeb, :controller
   alias Strawberry.Music
-  alias Strawberry.Music.{Policy, Snapshot}
+  alias Strawberry.Access
+  alias Strawberry.Music.Snapshot
   alias StrawberryWeb.{ErrorJSON, MusicSocket}
 
   def action(conn, _options) do
@@ -26,7 +27,7 @@ defmodule StrawberryWeb.MusicController do
   def ticket(conn, _), do: json(conn, MusicSocket.ticket(conn.assigns.actor))
 
   defp authorize(conn, _) do
-    if Policy.allowed?({:rest, action_name(conn)}, conn.assigns[:actor]),
+    if Access.allowed?(conn.assigns.actor, "music", action_name(conn)),
       do: conn,
       else: ErrorJSON.send(conn, 403)
   end

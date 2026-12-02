@@ -16,14 +16,8 @@ defmodule Strawberry.Minecraft do
   defp owned_servers(owner_id),
     do: Repo.all(from s in Server, where: s.owner_id == ^owner_id, order_by: [s.name, s.id])
 
-  def allowed?(actor, :list),
-    do: "minecraft:list" in actor.scopes and is_nil(actor.minecraft_server_id)
-
-  def allowed?(actor, action) when action in [:read, :write],
-    do: not is_nil(actor.minecraft_server_id) and "minecraft:#{action}" in actor.scopes
-
   def directory(actor) do
-    if allowed?(actor, :list) do
+    if Strawberry.Access.allowed?(actor, "minecraft", :list) do
       {:ok, Enum.map(owned_servers(actor.user_id), &directory_entry/1)}
     else
       {:error, :forbidden}
@@ -59,6 +53,17 @@ defmodule Strawberry.Minecraft do
       {:ok, server}
     else
       _ -> {:error, :not_found}
+    end
+  end
+
+  def key_binding(owner, scopes, id) do
+    if Enum.any?(scopes, &(&1 in ~w(minecraft:read minecraft:write))) do
+      case fetch(owner, id) do
+        {:ok, server} -> {:ok, server.id}
+        _ -> {:error, :forbidden}
+      end
+    else
+      if id in [nil, ""], do: {:ok, nil}, else: {:error, :invalid_binding}
     end
   end
 
@@ -110,7 +115,7 @@ defmodule Strawberry.Minecraft do
             )
 
           with :ok <- retire_writer(user, writer),
-               {:ok, {_key, token}} <- issue_writer(user, locked, lifetime) do
+               {:ok, {_key, token}} <- replace_writer(user, locked, writer, lifetime) do
             {:ok, {writer, token}}
           end
         else
@@ -122,6 +127,17 @@ defmodule Strawberry.Minecraft do
       if old, do: Accounts.disconnect_key(old.id)
       {:ok, token}
     end
+  end
+
+  defp replace_writer(user, server, nil, lifetime), do: issue_writer(user, server, lifetime)
+
+  defp replace_writer(user, server, old, lifetime) do
+    Accounts.create_key(user, %{
+      scopes: old.scopes,
+      label: old.label,
+      lifetime: lifetime,
+      server_id: server.id
+    })
   end
 
   defp retire_writer(_, nil), do: :ok
@@ -139,8 +155,9 @@ defmodule Strawberry.Minecraft do
   def revoke_reader(user, server, id) do
     with true <- operator?(user) and user.id == server.owner_id,
          {:ok, uuid} <- Ecto.UUID.cast(id),
-         %ApiKey{scopes: ["minecraft:read"]} <-
-           Repo.get_by(ApiKey, id: uuid, minecraft_server_id: server.id) do
+         %ApiKey{scopes: scopes} <-
+           Repo.get_by(ApiKey, id: uuid, minecraft_server_id: server.id),
+         true <- "minecraft:read" in scopes and "minecraft:write" not in scopes do
       Accounts.revoke_key(user, uuid)
     else
       _ -> {:error, :not_found}
@@ -149,7 +166,7 @@ defmodule Strawberry.Minecraft do
 
   def authorize(actor, id, action) do
     with {:ok, uuid} <- Ecto.UUID.cast(id),
-         true <- uuid == actor.minecraft_server_id and allowed?(actor, action) do
+         true <- Strawberry.Access.allowed?(actor, "minecraft", action, %{server_id: uuid}) do
       {:ok, uuid}
     else
       _ -> {:error, :forbidden}

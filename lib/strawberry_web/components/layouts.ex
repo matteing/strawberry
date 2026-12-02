@@ -11,7 +11,7 @@ defmodule StrawberryWeb.Layouts do
   slot :inner_block, required: true
 
   def app(assigns) do
-    assigns = assign(assigns, :apps, Apps.with_presets(assigns.current_user))
+    assigns = assign(assigns, :apps, Apps.visible_to(assigns.current_user))
 
     ~H"""
     <div class="shell">
@@ -26,7 +26,7 @@ defmodule StrawberryWeb.Layouts do
             API keys
           </.nav_item>
           <.nav_item
-            :for={{app, _presets} <- @apps}
+            :for={app <- @apps}
             href={Apps.backoffice_path(app)}
             icon={Map.get(app, :icon)}
             current={@active == app.id}

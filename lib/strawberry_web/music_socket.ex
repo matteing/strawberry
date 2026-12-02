@@ -2,7 +2,7 @@ defmodule StrawberryWeb.MusicSocket do
   @moduledoc "Browser transport limited to music snapshots and a short-lived ticket."
   use Phoenix.Socket, log: false
   alias Strawberry.{Accounts, RateLimit}
-  alias Strawberry.Music.Policy
+  alias Strawberry.Access
   alias StrawberryWeb.Endpoint
 
   channel "music:public", StrawberryWeb.MusicChannel
@@ -35,7 +35,7 @@ defmodule StrawberryWeb.MusicSocket do
            Phoenix.Token.verify(Endpoint, @salt, token, max_age: @lifetime),
          true <- expires > System.system_time(:millisecond),
          {:ok, actor} <- Accounts.refresh_key(key_id),
-         true <- Policy.allowed?({:rest, :ticket}, actor) do
+         true <- Access.allowed?(actor, "music", :ticket) do
       {:ok, assign(socket, actor: actor, expires: expires)}
     else
       _ -> :error
