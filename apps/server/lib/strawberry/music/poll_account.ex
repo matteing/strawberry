@@ -49,7 +49,7 @@ defmodule Strawberry.Music.PollAccount do
   end
 
   defp handle_failure(job, :user_authorization) do
-    finish(Music.pause_poll(job, :needs_reauthorization, :user_authorization), :ok)
+    finish(Music.retry_rejected_grant(job), :ok)
   end
 
   defp handle_failure(job, :signing_key) do

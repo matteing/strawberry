@@ -171,7 +171,7 @@ and current notices. Agent clients notify once for each new notice ID. Remember
 active IDs across timeouts and 503 responses. Drop an ID only when a successful
 snapshot shows it has cleared. An empty list requires no action.
 
-Public status reports shared decoder health. Account-specific authorization and polling status appear in the owner’s Music view. Music retries temporary Apple failures quietly. The Music connection screen
+Public status reports shared decoder health. Account-specific authorization and polling status appear in the owner’s Music view. If Apple returns 403 during polling, Strawberry retries the saved grant after 60 seconds. Two consecutive refusals pause polling and request reconnection. A successful poll clears the first refusal. The Music connection screen
 explains what needs attention. Three independent failures in the same decoder
 open a notice. An hourly Oban job also resolves known motion covers and uses a
 second album to check a suspicious result. Static albums are expected.

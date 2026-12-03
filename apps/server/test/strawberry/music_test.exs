@@ -288,6 +288,13 @@ defmodule Strawberry.MusicTest do
 
     reject(403)
     assert :ok = PollAccount.perform(job)
+    retry = pending_job()
+    assert retry.id != job.id
+    assert owner_account().status == :degraded
+    assert DateTime.diff(retry.scheduled_at, DateTime.utc_now(), :second) in 59..60
+    assert :ok = PollAccount.perform(job)
+    assert owner_account().pending_job_id == retry.id
+    assert :ok = PollAccount.perform(retry)
     assert owner_account().status == :needs_reauthorization
     assert owner_account().recent == snapshot
     assert owner_account().pending_job_id == nil
@@ -300,6 +307,23 @@ defmodule Strawberry.MusicTest do
     assert owner_account().recent == %{"tracks" => []}
     assert :ok = PollAccount.perform(job)
     assert owner_account().status == :healthy
+  end
+
+  test "a saved grant recovers after a transient refusal and a later refusal gets its own retry",
+       context do
+    connect_account(context)
+    grant = owner_account().user_token
+    reject(403)
+    assert :ok = PollAccount.perform(pending_job())
+    assert owner_account().user_token == grant
+
+    accept([song("recovered")])
+    assert :ok = PollAccount.perform(pending_job())
+    assert %{status: :healthy, last_error: nil, user_token: ^grant} = owner_account()
+
+    reject(403)
+    assert :ok = PollAccount.perform(pending_job())
+    assert owner_account().status == :degraded
   end
 
   test "the repair job waits for cooldown and replaces a discarded job exactly once", context do

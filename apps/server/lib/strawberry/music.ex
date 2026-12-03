@@ -155,19 +155,36 @@ defmodule Strawberry.Music do
     end)
   end
 
-  def pause_poll(job, status, reason) do
+  def retry_rejected_grant(job) do
     with_current_poll(job, fn account ->
-      changes = %{
-        status: status,
-        last_error: Atom.to_string(reason),
-        pending_job_id: nil,
-        next_due_at: nil,
-        boot_id: nil,
-        head_key: nil
-      }
-
-      update_account(account, Map.merge(changes, Playback.clear()))
+      if account.last_error == "checking_user_authorization" do
+        pause_account(account, :needs_reauthorization, :user_authorization)
+      else
+        # A new generation makes replaying the failed job harmless during the cooldown.
+        schedule_poll(
+          account,
+          %{status: :degraded, last_error: "checking_user_authorization"},
+          DateTime.add(DateTime.utc_now(), 60, :second)
+        )
+      end
     end)
+  end
+
+  def pause_poll(job, status, reason) do
+    with_current_poll(job, &pause_account(&1, status, reason))
+  end
+
+  defp pause_account(account, status, reason) do
+    changes = %{
+      status: status,
+      last_error: Atom.to_string(reason),
+      pending_job_id: nil,
+      next_due_at: nil,
+      boot_id: nil,
+      head_key: nil
+    }
+
+    update_account(account, Map.merge(changes, Playback.clear()))
   end
 
   # Called in the access-change transaction. In-flight workers check this generation
