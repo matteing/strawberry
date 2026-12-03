@@ -5,6 +5,7 @@ defmodule StrawberryWeb.DeviceSocket do
 
   channel "muni:commute:*", StrawberryWeb.MuniChannel
   channel "minecraft:server:*", StrawberryWeb.MinecraftChannel
+  channel "metrics:*", StrawberryWeb.MetricsChannel
   channel "music:public", StrawberryWeb.MusicChannel
   channel "app:*", StrawberryWeb.AppChannel
   channel "mailbox:*", StrawberryWeb.AppChannel

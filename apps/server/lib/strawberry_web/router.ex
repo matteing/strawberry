@@ -60,6 +60,8 @@ defmodule StrawberryWeb.Router do
 
   scope "/admin/api", StrawberryWeb do
     pipe_through [:jamos, :signed_in]
+    get "/metrics/hosts", MetricsController, :index
+    post "/metrics/hosts", MetricsController, :create
     get "/muni/settings", BrowserSettingsController, :muni
     put "/muni/locations/:role", BrowserSettingsController, :location
     delete "/muni/locations/:role", BrowserSettingsController, :remove
@@ -115,6 +117,9 @@ defmodule StrawberryWeb.Router do
     get "/apps/:app/capabilities", AppAccessController, :capabilities
     get "/apps/:app/access", AppAccessController, :read
     post "/apps/:app/access", AppAccessController, :write
+    get "/metrics/history", MetricsController, :history
+    get "/metrics/latest", MetricsController, :latest
+    post "/metrics/reports", MetricsController, :report, metadata: %{json_body: true}
     get "/muni/commutes", MuniController, :index
     get "/muni/commutes/:id/arrivals", MuniController, :arrivals
     get "/minecraft/servers", MinecraftController, :index

@@ -30,12 +30,15 @@ export function NewKey({
   const [lifetime, setLifetime] = useState("90");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [machine, setMachine] = useState("");
+  const needsMachine = scopes.some((s) => s.startsWith("metrics:"));
   const bound = needsServer(scopes);
   const muni = scopes.includes("muni:read");
   const valid =
     label.trim().length > 0 &&
     label.trim().length <= 80 &&
     scopes.length > 0 &&
+    (!needsMachine || machine !== "") &&
     (!bound || server !== "") &&
     (!muni || commutes.length > 0);
 
@@ -52,6 +55,7 @@ export function NewKey({
         label: label.trim(),
         scopes,
         lifetime,
+        ...(needsMachine ? { metric_host_id: machine } : {}),
         server_id: bound ? server : null,
         commute_ids: muni ? commutes : [],
       });
@@ -94,6 +98,20 @@ export function NewKey({
             error={label.trim().length > 80 ? "Use up to 80 characters." : undefined}
           />
           <KeyPermissions apps={catalogue.apps} scopes={scopes} setScopes={setScopes} />
+          {needsMachine && (
+            <Select
+              label="Metrics machine"
+              value={machine}
+              onChange={setMachine}
+              options={[
+                { value: "", label: "Choose a machine" },
+                ...(catalogue.metric_hosts ?? []).map((h) => ({
+                  value: h.id,
+                  label: h.namespace + "/" + h.name,
+                })),
+              ]}
+            />
+          )}
           {(bound || muni) && (
             <KeyConnections
               catalogue={catalogue}

@@ -11,6 +11,7 @@ export type MonitorId = "music" | "muni" | "minecraft" | "tasks";
 type Route =
   | { kind: MonitorId }
   | { kind: "keys" }
+  | { kind: "metrics" }
   | MailboxRoute
   | { kind: "launcher" }
   | { kind: "missing" };
@@ -18,6 +19,10 @@ type Route =
 export function parseRoute(path: string): Route {
   if (path === "/") {
     return { kind: "launcher" };
+  }
+
+  if (path === "/metrics" || path === "/metrics/") {
+    return { kind: "metrics" };
   }
 
   if (path === "/keys" || path === "/keys/") {

@@ -14,7 +14,7 @@ defmodule StrawberryWeb.ClientIP do
       end
 
     case conn.path_info do
-      [socket, "websocket"] when socket in ["socket", "music-socket"] ->
+      [socket, "websocket"] when socket in ["socket", "music-socket", "metrics-socket"] ->
         case RateLimit.check(:api_ip, conn.remote_ip) do
           :ok ->
             conn

@@ -18,7 +18,7 @@ defmodule StrawberryWeb.BrowserKeysTest do
     elevated = login.(admin)
     assert response(get(conn, @path), 401) == ""
 
-    assert %{"apps" => [%{"id" => "mailbox"}], "keys" => []} =
+    assert %{"apps" => [%{"id" => "metrics"}, %{"id" => "mailbox"}], "keys" => []} =
              json_response(get(regular, @path), 200)
 
     admin_apps = json_response(get(elevated, @path), 200)["apps"]

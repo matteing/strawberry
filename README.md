@@ -2,6 +2,7 @@
 
 My home for smol apps, IoT APIs and experiments.
 
+- **Metrics** lets each JamOS user register machines, issue machine-bound keys in Keychain, and follow their live system readings.
 - **📬 Mailbox** lets two BUSY Bars send messages to each other.
 - **🎵 Music** tracks what I’m listening to on my personal Apple Music account and keeps my listening history.
 - **⛏️ Minecraft** uses a small Paper plugin to report how many players are online and how fast my server is ticking. I can follow along through the API or the backoffice.

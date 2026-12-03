@@ -22,6 +22,7 @@ config :strawberry, Oban,
   queues: [events: 2, maintenance: 1, music_poll: 1],
   cron: [
     crontab: [
+      {"* * * * *", Strawberry.Metrics.Pruner},
       {"* * * * *", Strawberry.Music.RepairPolls},
       {"0 * * * *", Strawberry.Music.CheckMotionArtwork}
     ]
@@ -33,6 +34,7 @@ config :phoenix, :filter_parameters, [
   "latitude",
   "longitude",
   "street_address",
+  "values",
   "password",
   "token",
   "secret",

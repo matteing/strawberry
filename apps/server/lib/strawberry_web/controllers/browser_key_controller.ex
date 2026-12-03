@@ -10,6 +10,7 @@ defmodule StrawberryWeb.BrowserKeyController do
     json(conn, %{
       keys: Enum.map(Accounts.list_keys(user), &key_json/1),
       apps: Enum.map(Apps.visible_to(user), &Map.take(&1, [:id, :name, :scopes])),
+      metric_hosts: Strawberry.Metrics.hosts(user),
       servers:
         if(admin, do: Enum.map(Minecraft.servers(user), &Map.take(&1, [:id, :name])), else: []),
       commutes:
@@ -22,6 +23,7 @@ defmodule StrawberryWeb.BrowserKeyController do
       label: params["label"],
       scopes: params["scopes"],
       lifetime: params["lifetime"],
+      metric_host_id: params["metric_host_id"],
       server_id: params["server_id"],
       commute_ids: Map.get(params, "commute_ids", [])
     }
@@ -57,6 +59,7 @@ defmodule StrawberryWeb.BrowserKeyController do
         :scopes,
         :expires_at,
         :revoked_at,
-        :minecraft_server_id
+        :minecraft_server_id,
+        :metric_host_id
       ])
 end

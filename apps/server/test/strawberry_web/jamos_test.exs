@@ -47,7 +47,7 @@ defmodule StrawberryWeb.JamOSTest do
 
     assert %{
              "user" => %{"role" => "superuser"},
-             "apps" => ["mailbox", "music", "minecraft", "muni", "keys", "tasks"]
+             "apps" => ["metrics", "mailbox", "music", "minecraft", "muni", "keys", "tasks"]
            } =
              json_response(get(existing, @session), 200)
 

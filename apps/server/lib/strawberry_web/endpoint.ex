@@ -12,6 +12,13 @@ defmodule StrawberryWeb.Endpoint do
     secure: Application.compile_env(:strawberry, :secure_cookies, false)
   ]
 
+  socket "/metrics-socket", StrawberryWeb.MetricsSocket,
+    websocket: [
+      connect_info: [session: @session_options],
+      check_origin: {StrawberryWeb.MetricsSocket, :allowed_origin?, []}
+    ],
+    longpoll: false
+
   socket "/live", StrawberryWeb.TasksSocket,
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
