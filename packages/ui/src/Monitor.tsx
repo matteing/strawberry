@@ -52,9 +52,19 @@ export function AlbumSleeve({
   );
 }
 
-export function StripChart({ values }: { values: number[] }) {
-  const peak = Math.max(0, ...values);
-  const scale = Math.max(1, peak);
+export function StripChart({
+  values,
+  label = "Completed jobs per minute",
+  startLabel = "12 min ago",
+  unit = "/min",
+}: {
+  values: (number | null)[];
+  label?: string;
+  startLabel?: string;
+  unit?: string;
+}) {
+  const peak = Math.max(0, ...values.map((v) => v ?? 0));
+  const scale = peak || 1;
 
   return (
     <figure className="jam-chart">
@@ -62,24 +72,31 @@ export function StripChart({ values }: { values: number[] }) {
         viewBox="0 0 240 60"
         preserveAspectRatio="none"
         role="img"
-        aria-label={"Completed jobs per minute, oldest first: " + values.join(", ")}
+        aria-label={
+          label + ", oldest first: " + values.map((v) => v ?? "no sample").join(", ")
+        }
       >
         {[0, 1, 2, 3].map((n) => (
           <line key={n} x1="0" x2="240" y1={n * 19 + 1} y2={n * 19 + 1} />
         ))}
-        {values.map((n, i) => (
-          <rect
-            key={i}
-            x={i * 20 + 2}
-            y={59 - (n / scale) * 54}
-            width="16"
-            height={(n / scale) * 54}
-          />
-        ))}
+        {values.map((n, i) =>
+          n === null ? null : (
+            <rect
+              key={i}
+              x={i * 20 + 2}
+              y={59 - (n / scale) * 54}
+              width="16"
+              height={(n / scale) * 54}
+            />
+          ),
+        )}
       </svg>
       <figcaption>
-        <span>12 min ago</span>
-        <span>Peak {peak}/min</span>
+        <span>{startLabel}</span>
+        <span>
+          Peak {peak.toLocaleString(undefined, { maximumFractionDigits: 3 })}
+          {unit}
+        </span>
         <span>Now</span>
       </figcaption>
     </figure>

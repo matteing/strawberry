@@ -15,6 +15,9 @@ const catalogue = z.object({
   apps: z.array(
     z.object({ id: z.string(), name: z.string(), scopes: z.array(z.string()) }),
   ),
+  metric_hosts: z.optional(
+    z.array(z.object({ id: z.string(), namespace: z.string(), name: z.string() })),
+  ),
   servers: z.array(z.object({ id: z.string(), name: z.string() })),
   commutes: z.array(z.object({ id: z.string(), label: z.string() })),
 });
@@ -31,6 +34,7 @@ export async function issue(
     label: string;
     scopes: string[];
     lifetime: string;
+    metric_host_id?: string;
     server_id: string | null;
     commute_ids: string[];
   },

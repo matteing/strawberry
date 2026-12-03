@@ -10,6 +10,7 @@ import { Mailbox } from "./mailbox/Mailbox";
 
 import { ApiKeys } from "./keys/ApiKeys";
 
+const Metrics = lazy(() => import("./metrics/Metrics"));
 const MonitorWindow = lazy(() =>
   import("./monitors/Monitors").then((m) => ({ default: m.MonitorWindow })),
 );
@@ -80,6 +81,16 @@ function Applications({
           csrf={session.csrf}
           refreshSession={refresh}
         />
+      ),
+    },
+    {
+      id: "metrics",
+      label: "Metrics",
+      icon: "scope" as const,
+      content: (
+        <Suspense fallback={null}>
+          <Metrics csrf={session.csrf} />
+        </Suspense>
       ),
     },
     ...monitors.map((app) => ({

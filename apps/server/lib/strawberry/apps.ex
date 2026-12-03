@@ -8,6 +8,14 @@ defmodule Strawberry.Apps do
   def installed do
     [
       %{
+        id: "metrics",
+        name: "Metrics",
+        policy: Strawberry.Metrics.Policy,
+        scopes: ~w(metrics:read metrics:write),
+        roles: [:superuser, :regular],
+        presets: []
+      },
+      %{
         id: "mailbox",
         name: "Mailbox",
         policy: Strawberry.Mailbox.Policy,

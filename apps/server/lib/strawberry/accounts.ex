@@ -137,6 +137,8 @@ defmodule Strawberry.Accounts do
            {:ok, scopes} <- validate_scopes(owner, requested),
            {:ok, server_id} <-
              Strawberry.Minecraft.key_binding(owner, scopes, Map.get(attrs, :server_id)),
+           {:ok, metric_host_id} <-
+             Strawberry.Metrics.key_binding(owner, scopes, Map.get(attrs, :metric_host_id)),
            {:ok, expires_at} <- key_expiry(lifetime) do
         prefix = random_token(9)
         token = "stb_#{prefix}.#{random_token(32)}"
@@ -144,6 +146,7 @@ defmodule Strawberry.Accounts do
         key = %ApiKey{
           user_id: owner.id,
           scopes: scopes,
+          metric_host_id: metric_host_id,
           minecraft_server_id: server_id,
           prefix: prefix,
           digest: digest(token),
@@ -241,6 +244,7 @@ defmodule Strawberry.Accounts do
     %{
       user_id: user.id,
       key_id: key.id,
+      metric_host_id: key.metric_host_id,
       minecraft_server_id: key.minecraft_server_id,
       scopes: Enum.filter(key.scopes, &(&1 in allowed)),
       expires_at: key.expires_at
